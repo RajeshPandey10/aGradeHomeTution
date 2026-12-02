@@ -31,6 +31,11 @@ import { matchesSearch } from "@/lib/search";
 import api from "@/lib/axios";
 import { labelFor } from "@/lib/enums";
 import { getErrorMessage } from "@/lib/errors";
+import { formatRs } from "@/lib/money";
+
+const paidFor = (r: ParentProfile) => r.payment?.payable || r.paymentSlip?.paymentAmount || 0;
+const logAmount = (log: { details?: { refundedAmount?: number; payment?: { payable?: number | null; paymentAmount?: number | null } } }) =>
+  log.details?.refundedAmount ?? log.details?.payment?.payable ?? log.details?.payment?.paymentAmount ?? null;
 
 interface TeacherProfileSnapshot {
   name?: string;
@@ -52,6 +57,10 @@ interface RefundSnapshot {
   originalRefundRequest?: { reason?: string; reasons?: string; phoneNumber?: string; qrImage?: string; requestedAt?: string };
   resolution?: "vacant" | "delete" | "keep";
   adminReason?: string;
+  /** What the teacher had paid (recorded from now on). */
+  payment?: { fulfillmentType?: string; payable?: number | null; paymentAmount?: number | null; medium?: string | null; paymentRef?: string | null };
+  /** Approved refunds: what was deducted from revenue. */
+  refundedAmount?: number;
 }
 
 interface RefundLog {
@@ -192,7 +201,7 @@ export default function RefundsPage() {
   }, [toast]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
-  useRealtimeRefresh(fetchAll, ["request:available", "request:fulfilled", "parent-request:status-updated", "parent-request:deleted", "notification:new"]);
+  useRealtimeRefresh(fetchAll, ["request:available", "request:fulfilled", "parent-request:status-updated", "parent-request:deleted", "notification:new", "revenue:updated"]);
 
   const pending = requests.filter((r) => r.refund?.requestedBy && !r.refund?.refundedBy);
   const filteredPending = pending.filter((r) =>
@@ -369,6 +378,7 @@ export default function RefundsPage() {
                     <DetailRow label="Gross Amount" value={`Rs. ${selected.payment.grossAmount}`} icon={DollarSign} />
                     <DetailRow label={`Platform Fee (${selected.payment.percentage}%)`} value={`Rs. ${selected.payment.payable}`} />
                     <DetailRow label="Teacher Net Amount" value={`Rs. ${selected.payment.total}`} />
+                    <DetailRow label="Paid (refundable)" value={formatRs(paidFor(selected))} />
                   </div>
                 </div>
               </>
@@ -452,6 +462,9 @@ export default function RefundsPage() {
             <SectionHeader title={selectedLog.action === "refund_approved" ? "Approval Decision" : "Rejection Decision"} />
             <div className={`border rounded-lg p-4 space-y-2 ${selectedLog.action === "refund_approved" ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
               <DetailRow label="Admin Reason" value={selectedLog.details?.adminReason} />
+              {selectedLog.action === "refund_approved" && logAmount(selectedLog) !== null && (
+                <DetailRow label="Deducted from revenue" value={formatRs(logAmount(selectedLog))} />
+              )}
               {selectedLog.details?.resolution && (
                 <DetailRow
                   label="Resolution"
@@ -483,6 +496,9 @@ export default function RefundsPage() {
             <h2 className="text-lg font-semibold text-slate-900 mb-2">Approve Refund</h2>
             <p className="text-sm text-slate-600 mb-4">
               Call <span className="font-medium text-slate-900">{approveTarget.parent?.name || "the parent"}</span> first to confirm whether they want to continue with aGrade. Then choose what happens to <span className="font-medium text-slate-900">{approveTarget.name}</span>&apos;s tuition request.
+            </p>
+            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+              <span className="font-semibold">{formatRs(paidFor(approveTarget))}</span> paid by {approveTarget.assignedTeacher?.name || "the teacher"} will be deducted from revenue today.
             </p>
             <div className="space-y-3">
               <button
@@ -664,6 +680,9 @@ export default function RefundsPage() {
                   <p className="text-slate-400 text-xs">{populatedUser(r.refund?.requestedBy)?.email}</p>
                 </div>
               )},
+              { key: "paid", header: "Paid", render: (r) => (
+                <span className="font-semibold tabular-nums text-slate-900">{formatRs(paidFor(r))}</span>
+              )},
               { key: "reason", header: "Reason", render: (r) => (
                 <span className="text-slate-600 text-xs max-w-65 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
               )},
@@ -697,6 +716,7 @@ export default function RefundsPage() {
                 <tr className="border-b border-slate-200 bg-slate-50/50">
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Refunded</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolution</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
                   <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
@@ -712,6 +732,7 @@ export default function RefundsPage() {
                       {log.details?.tuition?.location && <p className="text-slate-400 text-xs flex items-center gap-1"><MapPin size={11} />{log.details.tuition.location.split(",")[0]}</p>}
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-600">{log.details?.teacher?.name || "—"}</td>
+                    <td className="px-5 py-3.5 text-sm font-semibold tabular-nums text-red-700">{logAmount(log) !== null ? `− ${formatRs(logAmount(log))}` : "—"}</td>
                     <td className="px-5 py-3.5 text-xs">
                       <span className={`inline-flex px-2 py-0.5 rounded-full font-medium ${log.details?.resolution === "delete" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
                         {log.details?.resolution === "delete" ? "Deleted" : "Vacant"}

@@ -39,7 +39,81 @@ export interface TeacherProfile {
   profilePicture?: string | null;
   onlineTeaching?: OnlineTeaching;
   createdAt: string;
-  user?: { name: string; email: string; phoneNumber?: string; isVerified?: boolean };
+  user?: { _id: string; name: string; email: string; phoneNumber?: string; isVerified?: boolean };
+}
+
+/** What became of one tuition for a teacher (backend teacherHistoryController.js). */
+export type TuitionOutcome =
+  | "active"
+  | "under_review"
+  | "applying"
+  | "refunded"
+  | "left"
+  | "cancelled"
+  | "declined"
+  | "dropped"
+  | "deleted";
+
+export interface TeacherTuition {
+  _id: string;
+  name?: string;
+  parentName?: string | null;
+  location?: string | null;
+  salary?: string | null;
+  duration?: string | null;
+  tuitionType?: string | null;
+  grade?: string[];
+  subjects?: string[];
+  requestStatus: string;
+  type?: string | null;
+  outcome: TuitionOutcome;
+  wasBooked: boolean;
+  bookings: number;
+  startedAt?: string;
+  bookedAt?: string | null;
+  lastAt?: string;
+  paid: number;
+  events: { action: string; at: string; reason?: string | null }[];
+}
+
+export interface TeacherHistoryResponse {
+  teacher: { _id: string; name?: string; email?: string; phoneNumber?: string | null; createdAt?: string } | null;
+  profile: (Omit<TeacherProfile, "user" | "_id" | "createdAt"> & { _id: string; createdAt?: string }) | null;
+  stats: {
+    tuitions: number;
+    successful: number;
+    active: number;
+    underReview: number;
+    declined: number;
+    refunded: number;
+    left: number;
+    cancelled: number;
+    dropped: number;
+    deleted: number;
+    successRate: number | null;
+    postPayments: number;
+    postConverted: number;
+    postPending: number;
+    postRejected: number;
+    postBlacklisted: number;
+    paidUpFront: number;
+    refundedAmount: number;
+    postCollected: number;
+    owed: number;
+    totalPaid: number;
+  };
+  tuitions: TeacherTuition[];
+  payments: {
+    _id: string;
+    kind: "prepaid" | "qr" | "unsold" | "refund";
+    amount: number;
+    at: string;
+    medium?: string | null;
+    tuitionRequest?: string | null;
+    tuition?: string | null;
+    location?: string | null;
+    refundedAt?: string | null;
+  }[];
 }
 
 export interface TeacherAccount {
@@ -83,6 +157,10 @@ export const teacherService = {
 
   delete: (id: string) =>
     handleRequest<void>(() => api.delete(`/api/admin/teachers/${id}`)),
+
+  /** A teacher's profile, past tuitions with what became of each, and payment totals. */
+  history: (userId: string) =>
+    handleRequest<TeacherHistoryResponse>(() => api.get(`/api/admin/teachers/${userId}/history`)),
 
   /** Teachers who submitted the online teaching form, those in review first. */
   getOnlineVerifications: async (status?: OnlineTeachingStatus, search?: string) => {

@@ -141,20 +141,66 @@ export default function EditParentRequestModal({
         timeSlots: parseTimeSlots(form.timeSlots),
         requirements: form.requirements.trim(),
       });
-      toast.success("Parent request updated");
-      onSaved();
-      onClose();
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update parent request"));
-    } finally {
       setSaving(false);
+      return;
     }
+
+    // "Approve": the edits are saved; a request still awaiting approval is
+    // also published to teachers.
+    if (request.status === "pending") {
+      try {
+        await parentService.approve(request._id);
+        toast.success("Changes saved and request approved — teachers have been notified");
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Changes saved, but approving failed. Approve it from the request."));
+      }
+    } else {
+      toast.success("Changes approved and saved");
+    }
+    setSaving(false);
+    onSaved();
+    onClose();
   };
 
   return (
-    <Modal open={!!request} onClose={onClose} title="Edit Parent Request" wide>
+    <Modal
+      open={!!request}
+      onClose={() => !saving && onClose()}
+      title="Edit Parent Request"
+      size="xl"
+      tall
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          <p className="hidden text-xs text-slate-500 sm:block">
+            {request?.status === "pending"
+              ? "Approve saves your changes and publishes the request to teachers."
+              : "Approve saves your changes."}
+          </p>
+          <div className="flex flex-1 justify-end gap-3 sm:flex-none">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
+            >
+              <X size={16} /> Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving || !form}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
+            >
+              <CheckCircle size={16} /> {saving ? "Approving…" : "Approve"}
+            </button>
+          </div>
+        </div>
+      }
+    >
       {form && (
-        <div className="space-y-5 text-sm max-h-[70vh] overflow-y-auto pr-1">
+        <div className="space-y-5 text-sm">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Name">
               <input
@@ -222,24 +268,6 @@ export default function EditParentRequestModal({
             />
           </Field>
 
-          <div className="flex gap-3 justify-end pt-4 border-t border-slate-200">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40"
-            >
-              <X size={16} /> Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={saving}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-40"
-            >
-              <CheckCircle size={16} /> {saving ? "Saving…" : "Save"}
-            </button>
-          </div>
         </div>
       )}
     </Modal>

@@ -2,37 +2,52 @@ import Link from "next/link";
 import { memo } from "react";
 import { ChevronRight } from "lucide-react";
 
-interface Column<T> {
+export interface Column<T> {
   key: string;
   header: string;
   render: (item: T) => React.ReactNode;
+  /** Extra classes for this column's cells (e.g. "text-right"). */
+  className?: string;
 }
 
+/**
+ * A table of rows. `compact` keeps every row on one line with tight
+ * padding (long values are cut with an ellipsis and shown in full on hover
+ * where the cell sets a title).
+ */
 export function DataTable<T extends { _id: string }>({
   columns,
   data,
   onRowClick,
+  compact = false,
+  minWidth = 700,
 }: {
   columns: Column<T>[];
   data: T[];
   onRowClick?: (item: T) => void;
+  compact?: boolean;
+  /** Below this width the table scrolls sideways instead of squashing. */
+  minWidth?: number;
 }) {
   if (data.length === 0) return null;
 
+  const cellPad = compact ? "px-3 py-2" : "px-5 py-3.5";
+  const headPad = compact ? "px-3 py-2.5" : "px-5 py-3.5";
+
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
-      <table className="w-full min-w-[700px]">
+      <table className="w-full" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-slate-200 bg-slate-50/50">
             {columns.map((col) => (
               <th
                 key={col.key}
-                className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                className={`text-left ${headPad} text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap ${col.className || ""}`}
               >
                 {col.header}
               </th>
             ))}
-            {onRowClick && <th className="w-10" />}
+            {onRowClick && !compact && <th className="w-10" />}
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -43,11 +58,14 @@ export function DataTable<T extends { _id: string }>({
               onClick={() => onRowClick?.(item)}
             >
               {columns.map((col) => (
-                <td key={col.key} className="px-5 py-3.5 text-sm">
+                <td
+                  key={col.key}
+                  className={`${cellPad} text-sm ${compact ? "whitespace-nowrap" : ""} ${col.className || ""}`}
+                >
                   {col.render(item)}
                 </td>
               ))}
-              {onRowClick && (
+              {onRowClick && !compact && (
                 <td className="pr-4 text-slate-300 group-hover:text-slate-500 transition-colors">
                   <ChevronRight size={16} />
                 </td>

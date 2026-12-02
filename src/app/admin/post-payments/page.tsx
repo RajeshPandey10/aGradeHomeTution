@@ -8,18 +8,15 @@ import {
   Ban,
   CalendarRange,
   Eye,
+  Filter,
   HandCoins,
-  KeyRound,
-  Layers,
-  Pencil,
-  Search,
+  ListChecks,
   Sparkles,
-  Trash2,
-  Undo2,
-  X,
+  Store,
   XCircle,
 } from "lucide-react";
-import { DataTable, PageHeader } from "@/components/admin/DataTable";
+import { DataTable, PageHeader, type Column } from "@/components/admin/DataTable";
+import { CompactSearch, Dropdown, Toolbar, ToolbarSpacer, ViewToggle } from "@/components/admin/Toolbar";
 import { DayBlock, groupByDay } from "@/components/admin/DayBlocks";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { EmptyState, Loading, StatusBadge, TeacherAvatar } from "@/components/admin/UI";
@@ -28,7 +25,6 @@ import { DeleteDialog, RejectDialog } from "@/components/admin/post-payments/Dec
 import { PostPayFormModal } from "@/components/admin/post-payments/PostPayFormModal";
 import {
   PostPaymentDetailModal,
-  actionsFor,
   type PostPaymentAction,
 } from "@/components/admin/post-payments/PostPaymentDetailModal";
 import { RequestQuickView } from "@/components/admin/post-payments/RequestQuickView";
@@ -348,6 +344,19 @@ export default function PostPaymentsPage() {
   );
   const summary = useMemo(() => summarize(inRange, today), [inRange, today]);
   const query = useMemo(() => parsePostPaymentQuery(search), [search]);
+  // Quick filters are the suggested query fragments present in the search text
+  const activeQuickFilters = useMemo(
+    () => QUERY_SUGGESTIONS.map((q) => q.query).filter((q) => search.toLowerCase().split(/\s+/).includes(q)),
+    [search],
+  );
+  const extraFilterCount = Math.max(query.filters.length - activeQuickFilters.length, 0);
+  const toggleQuickFilter = useCallback((fragment: string) => {
+    setSearch((current) => {
+      const words = current.split(/\s+/).filter(Boolean);
+      const has = words.some((w) => w.toLowerCase() === fragment);
+      return (has ? words.filter((w) => w.toLowerCase() !== fragment) : [...words, fragment]).join(" ");
+    });
+  }, []);
 
   const tabCounts = useMemo(() => {
     const counts: Record<StatusTab, number> = { all: 0, pending: 0, overdue: 0, converted: 0, rejected: 0, blacklisted: 0, draft: 0 };
@@ -492,84 +501,74 @@ export default function PostPaymentsPage() {
   }[confirm.action];
 
   // ── Table ────────────────────────────────────────────────────────────────
-  const columns = useMemo(
+  // One line per row; every action lives in the detail view (eye / row click).
+  const columns: Column<PostPayment>[] = useMemo(
     () => [
       {
         key: "teacher",
         header: "Teacher",
-        render: (pp: PostPayment) => (
+        render: (pp) => (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               setTeacherUserId(pp.teacher._id);
             }}
-            className="flex cursor-pointer items-center gap-2.5 text-left"
+            className="flex max-w-44 cursor-pointer items-center gap-2 text-left"
+            title={`${teacherName(pp)}${pp.teacher.phoneNumber || pp.teacherProfile?.phone ? ` · ${pp.teacher.phoneNumber || pp.teacherProfile?.phone}` : ""} — view their post-payment history`}
           >
-            <TeacherAvatar name={teacherName(pp)} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={34} />
-            <span className="min-w-0">
-              <span className="block max-w-40 truncate font-medium text-slate-900 hover:text-blue-600">{teacherName(pp)}</span>
-              <span className="block text-xs text-slate-400">{pp.teacher.phoneNumber || pp.teacherProfile?.phone || "—"}</span>
-            </span>
+            <TeacherAvatar name={teacherName(pp)} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={26} />
+            <span className="truncate font-medium text-slate-900 hover:text-blue-600">{teacherName(pp)}</span>
           </button>
         ),
       },
       {
         key: "tuition",
         header: "Tuition",
-        render: (pp: PostPayment) => {
+        render: (pp) => {
           const t = pp.tuitionRequest || pp.tuitionSnapshot;
           return (
-            <div className="max-w-44">
-              <span className="block truncate text-slate-800">{t?.name || "—"}</span>
-              <span className="block truncate text-xs text-slate-400">{t?.location?.split(",")[0] || "—"}</span>
-            </div>
+            <span className="block max-w-40 truncate text-slate-800" title={[t?.name, t?.location].filter(Boolean).join(" — ")}>
+              {t?.name || "—"}
+              <span className="text-slate-400"> · {t?.location?.split(",")[0] || "—"}</span>
+            </span>
           );
         },
       },
-      { key: "source", header: "Source", render: (pp: PostPayment) => <SourceBadge source={pp.source} /> },
+      { key: "source", header: "Source", render: (pp) => <SourceBadge source={pp.source} /> },
       {
         key: "commission",
         header: "Commission",
-        render: (pp: PostPayment) => (
-          <div>
+        render: (pp) => (
+          <span>
             <span className="font-semibold text-slate-900">{pp.commissionPercent}%</span>
-            <span className="block text-xs text-slate-400">{formatRs(pp.commissionAmount)}</span>
-          </div>
+            <span className="text-slate-500"> · {formatRs(pp.commissionAmount)}</span>
+          </span>
         ),
       },
       {
         key: "date",
-        header: "Date",
-        render: (pp: PostPayment) => (
-          <div className="whitespace-nowrap text-xs">
-            {!grouped && <span className="block text-slate-700">{formatShortDate(pp.recordedAt)}</span>}
-            <span className="text-slate-500">{formatTime(pp.recordedAt)}</span>
-          </div>
+        header: grouped ? "Time" : "Date",
+        render: (pp) => (
+          <span className="text-xs text-slate-500">
+            {!grouped && `${formatShortDate(pp.recordedAt)}, `}
+            {formatTime(pp.recordedAt)}
+          </span>
         ),
       },
-      { key: "return", header: "Return days", render: (pp: PostPayment) => <ReturnDaysBadge pp={pp} today={today} /> },
+      { key: "return", header: "Return", render: (pp) => <ReturnDaysBadge pp={pp} today={today} compact /> },
       {
         key: "partial",
         header: "Partial",
-        render: (pp: PostPayment) =>
-          pp.partialPaidAmount ? <span className="font-medium text-emerald-700">{formatRs(pp.partialPaidAmount)}</span> : null,
+        render: (pp) =>
+          pp.partialPaidAmount ? <span className="font-medium text-emerald-700">{formatRs(pp.partialPaidAmount)}</span> : <span className="text-slate-300">—</span>,
       },
       {
         key: "agreement",
         header: "Agreement",
-        render: (pp: PostPayment) =>
+        render: (pp) =>
           pp.agreement ? (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setAgreementOf(pp);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:border-blue-300 hover:text-blue-600"
-            >
-              <AgreementIcon agreement={pp.agreement} size={13} /> View
-            </button>
+            <IconAction icon={() => <AgreementIcon agreement={pp.agreement} size={14} />} label="View agreement" tone="slate" onClick={() => setAgreementOf(pp)} />
           ) : (
             <span className="text-xs text-slate-300">None</span>
           ),
@@ -577,39 +576,20 @@ export default function PostPaymentsPage() {
       {
         key: "status",
         header: "Status",
-        render: (pp: PostPayment) => (
-          <div className="max-w-36">
+        render: (pp) => (
+          <span title={pp.status === "rejected" && pp.rejectionReason ? `Reason: ${pp.rejectionReason}` : undefined}>
             <StatusBadge status={pp.status} kind="postPaymentStatus" />
-            {pp.status === "rejected" && pp.rejectionReason && (
-              <p className="mt-0.5 truncate text-[11px] text-red-500" title={pp.rejectionReason}>
-                {pp.rejectionReason}
-              </p>
-            )}
-          </div>
+          </span>
         ),
       },
       {
         key: "actions",
         header: "",
-        render: (pp: PostPayment) => {
-          const actions = actionsFor(pp);
-          const disabled = busy === pp._id;
-          return (
-            <div className="ml-auto flex max-w-36 flex-wrap justify-end gap-1">
-              <IconAction icon={Eye} label="View request" tone="blue" onClick={() => setRequestId(pp.tuitionRequest?._id || null)} disabled={!pp.tuitionRequest} />
-              {actions.includes("activate") && <IconAction icon={KeyRound} label="Give access" tone="violet" onClick={() => onAction("activate", pp)} disabled={disabled} />}
-              {actions.includes("edit") && <IconAction icon={Pencil} label="Edit" tone="amber" onClick={() => onAction("edit", pp)} disabled={disabled} />}
-              {actions.includes("convert") && <IconAction icon={BadgeCheck} label="Converted (paid)" tone="emerald" onClick={() => onAction("convert", pp)} disabled={disabled} />}
-              {actions.includes("reject") && <IconAction icon={XCircle} label="Reject (with reason)" tone="red" onClick={() => onAction("reject", pp)} disabled={disabled} />}
-              {actions.includes("blacklist") && <IconAction icon={Ban} label="Blacklist (bad debt)" tone="dark" onClick={() => onAction("blacklist", pp)} disabled={disabled} />}
-              {actions.includes("pending") && <IconAction icon={Undo2} label="Move back to pending" tone="slate" onClick={() => onAction("pending", pp)} disabled={disabled} />}
-              <IconAction icon={Trash2} label="Delete" tone="red" onClick={() => onAction("delete", pp)} disabled={disabled} />
-            </div>
-          );
-        },
+        className: "text-right",
+        render: (pp) => <IconAction icon={Eye} label="View & actions" tone="blue" onClick={() => setDetail(pp)} disabled={busy === pp._id} />,
       },
     ],
-    [busy, grouped, onAction, today],
+    [busy, grouped, today],
   );
 
   const dayStats = (items: PostPayment[]) => {
@@ -718,123 +698,66 @@ export default function PostPaymentsPage() {
         <RevenuePanel s={summary} />
       </div>
 
-      {/* Search + sort */}
-      <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center">
-        <div className="relative flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-            placeholder="Search teacher, phone, student, place… or filter: source:aarambha  commission>25  exceed>=3  left<=2"
-            aria-label="Search post payments"
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-9 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
-          />
-          {search && (
-            <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100">
-              <X size={14} />
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <select value={source} onChange={(e) => setSource(e.target.value as PostPaymentSource | "")} aria-label="Source" className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
-            <option value="">All sources</option>
-            <option value="Agrade">Agrade</option>
-            <option value="Aarambha">Aarambha</option>
-          </select>
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-700">
-            <ArrowUpDown size={14} className="text-slate-400" />
-            <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort" className="bg-transparent py-2 pr-1 focus:outline-none">
-              {SORTS.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => setGrouped((g) => !g)}
-            aria-pressed={grouped}
-            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium ${grouped ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-300 bg-white text-slate-600"}`}
-          >
-            <Layers size={14} /> {grouped ? "Day blocks" : "Single list"}
-          </button>
-        </div>
-      </div>
-
-      {/* Parsed filters / suggestions */}
-      <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        {query.filters.length > 0 ? (
-          query.filters.map((f) => (
-            <button
-              key={f.raw}
-              type="button"
-              onClick={() => setSearch((s) => s.replace(f.raw, "").replace(/\s{2,}/g, " ").trim())}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
-              title="Remove filter"
-            >
-              {f.label} <X size={12} />
-            </button>
-          ))
-        ) : (
-          <>
-            <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-              <Sparkles size={12} /> Try:
-            </span>
-            {QUERY_SUGGESTIONS.map((s) => (
-              <button
-                key={s.query}
-                type="button"
-                onClick={() => setSearch((cur) => `${cur} ${s.query}`.trim())}
-                className="cursor-pointer rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-blue-300 hover:text-blue-700"
-              >
-                {s.label}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
-
-      {/* Status tabs */}
-      <div className="mb-5 flex flex-wrap gap-1.5">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => setStatusTab(tab.value)}
-            className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors ${statusTab === tab.value ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-          >
-            {tab.label}
-            <span
-              className={`ml-1.5 inline-flex min-w-4.5 justify-center rounded-full px-1 text-[10px] font-semibold ${
-                statusTab === tab.value
-                  ? "bg-white text-blue-700"
-                  : tab.value === "overdue" && tabCounts.overdue
-                    ? "bg-red-500 text-white"
-                    : "bg-white text-slate-500"
-              }`}
-            >
-              {tabCounts[tab.value]}
-            </span>
-          </button>
-        ))}
+      {/* Filters: one row of dropdowns, search at the right */}
+      <Toolbar>
+        <Dropdown
+          label={`Status: ${STATUS_TABS.find((t) => t.value === statusTab)?.label} (${tabCounts[statusTab]})`}
+          icon={ListChecks}
+          options={STATUS_TABS.map((t) => ({ value: t.value, label: t.label, count: tabCounts[t.value] }))}
+          value={statusTab}
+          onChange={setStatusTab}
+          active={statusTab !== "all"}
+        />
+        <Dropdown
+          label={source ? `Source: ${source}` : "All sources"}
+          icon={Store}
+          options={[
+            { value: "" as const, label: "All sources" },
+            { value: "Agrade" as const, label: "Agrade" },
+            { value: "Aarambha" as const, label: "Aarambha" },
+          ]}
+          value={source}
+          onChange={(v) => setSource(v as PostPaymentSource | "")}
+          active={!!source}
+        />
+        <Dropdown
+          label={SORTS.find((x) => x.value === sort)?.label || "Sort"}
+          icon={ArrowUpDown}
+          options={SORTS}
+          value={sort}
+          onChange={setSort}
+        />
+        <Dropdown
+          label={activeQuickFilters.length ? `Filters (${activeQuickFilters.length + extraFilterCount})` : extraFilterCount ? `Filters (${extraFilterCount})` : "Quick filters"}
+          icon={activeQuickFilters.length || extraFilterCount ? Filter : Sparkles}
+          multiple
+          options={QUERY_SUGGESTIONS.map((q) => ({ value: q.query, label: q.label, hint: q.query }))}
+          value={activeQuickFilters}
+          onChange={toggleQuickFilter}
+          active={activeQuickFilters.length > 0 || extraFilterCount > 0}
+          footer={
+            <p className="text-[11px] leading-snug text-slate-400">
+              Or type in search: <span className="font-mono">source:aarambha commission&gt;25 exceed&gt;=3 left&lt;=2</span>
+            </p>
+          }
+        />
         {filtersActive && (
-          <span className="self-center text-xs text-slate-500">
-            {shown.length} shown
-            <button
-              type="button"
-              onClick={() => {
-                setStatusTab("all");
-                setSource("");
-                setSearch("");
-              }}
-              className="ml-2 cursor-pointer text-blue-600 hover:underline"
-            >
-              Clear filters
-            </button>
-          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusTab("all");
+              setSource("");
+              setSearch("");
+            }}
+            className="cursor-pointer px-1 text-xs font-medium text-blue-600 hover:underline"
+          >
+            Clear ({shown.length} shown)
+          </button>
         )}
-      </div>
+        <ToolbarSpacer />
+        <ViewToggle grouped={grouped} onChange={setGrouped} />
+        <CompactSearch value={search} onChange={setSearch} placeholder="Search teacher, phone, place…" />
+      </Toolbar>
 
       {/* Records */}
       {loading ? (
@@ -848,7 +771,7 @@ export default function PostPaymentsPage() {
           }
         />
       ) : blocks ? (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {blocks.map((block) => (
             <DayBlock
               key={block.key || "undated"}
@@ -858,12 +781,12 @@ export default function PostPaymentsPage() {
               countLabel={["post payment", "post payments"]}
               stats={dayStats(block.items)}
             >
-              <DataTable columns={columns} data={block.items} onRowClick={setDetail} />
+              <DataTable compact columns={columns} data={block.items} onRowClick={setDetail} minWidth={960} />
             </DayBlock>
           ))}
         </div>
       ) : (
-        <DataTable columns={columns} data={shown} onRowClick={setDetail} />
+        <DataTable compact columns={columns} data={shown} onRowClick={setDetail} minWidth={1040} />
       )}
 
       {/* Modals — later ones stack on top of earlier ones */}

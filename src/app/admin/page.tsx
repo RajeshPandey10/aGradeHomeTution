@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/useToast";
 import { StatCard, PageHeader } from "@/components/admin/DataTable";
 import type { ParentAccount, ParentProfile } from "@/services/parentService";
 import type { TeacherProfile } from "@/services/teacherService";
+import { revenueService } from "@/services/revenueService";
 import { getErrorMessage } from "@/lib/errors";
 
 type StatKey =
@@ -114,8 +115,8 @@ const STAT_CARDS: {
   },
   {
     key: "tuitionsBooked",
-    label: "Tuitions booked",
-    description: "A teacher paid and you accepted the booking",
+    label: "Tuitions fulfilled",
+    description: "Requests fulfilled now (pre-paid, QR, post-paid or unsold)",
     href: "/admin/payments",
     icon: CreditCard,
     color: "text-indigo-600",
@@ -123,9 +124,9 @@ const STAT_CARDS: {
   },
   {
     key: "feesEarned",
-    label: "Platform fees earned",
-    description: "Fees collected from booked tuitions",
-    href: "/admin/payments",
+    label: "Net revenue (all time)",
+    description: "Pre-pay + QR + post-pay collected + unsold − refunds",
+    href: "/admin/revenue",
     icon: DollarSign,
     color: "text-emerald-600",
     bg: "bg-emerald-100",
@@ -217,13 +218,18 @@ export default function AdminDashboard() {
 
   const fetchStats = useCallback(async () => {
     try {
-      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes] =
+      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes, revenueRes] =
         await Promise.all([
           api.get<{ data: ParentAccount[] }>("/api/admin/parents"),
           api.get<TeachersResponse>("/api/admin/teachers"),
           api.get<{ data: TeacherProfile[] }>("/api/admin/teacher-requests"),
           api.get<{ data: ParentProfile[] }>("/api/admin/parent-requests"),
+          // Money comes from the revenue ledger, so it stays right after a
+          // request is refunded, made vacant or deleted
+          revenueService.overview({ from: fromDate, to: toDate, granularity: "day" }),
         ]);
+      const revenue = revenueRes.data;
+      const revenueByDay = new Map(revenue.series.map((p) => [p.key, p]));
 
       const pendingTeachers =
         teacherReqsRes.data.data?.filter((t) => t.status === "in_review")
@@ -232,14 +238,7 @@ export default function AdminDashboard() {
         parentReqsRes.data.data?.filter((t) => t.status === "pending")
           .length || 0;
       const parentReqs = parentReqsRes.data.data || [];
-      // Paid-in-app bookings only; post-paid assignments are on Post Payments.
-      const fulfilledReqs = parentReqs.filter(
-        (r) => r.status === "fulfilled" && r.fulfillmentType !== "postpaid",
-      );
-      const totalRevenue = fulfilledReqs.reduce(
-        (sum, r) => sum + (r.payment?.payable || 0),
-        0,
-      );
+      const fulfilledReqs = parentReqs.filter((r) => r.status === "fulfilled");
       const isInRange = (value: string | undefined) => {
         const date = dateKey(value);
         return date >= fromDate && date <= toDate;
@@ -250,20 +249,11 @@ export default function AdminDashboard() {
       const dayTeacherRequests = (teacherReqsRes.data.data || []).filter(
         (t) => isInRange(t.createdAt),
       );
-      const periodFulfilled = parentReqs.filter(
-        (r) =>
-          r.status === "fulfilled" &&
-          r.fulfillmentType !== "postpaid" &&
-          isInRange(r.paymentSlip?.paidAt || r.createdAt),
-      );
       setDailySummary({
         parentRequests: periodRequests.length,
         teacherRequests: dayTeacherRequests.length,
-        fulfilled: periodFulfilled.length,
-        revenue: periodFulfilled.reduce(
-          (sum, r) => sum + (r.payment?.payable || 0),
-          0,
-        ),
+        fulfilled: revenue.totals.deals,
+        revenue: revenue.totals.net,
       });
 
       const activity = getDateRange(fromDate, toDate).map((date) => {
@@ -273,22 +263,13 @@ export default function AdminDashboard() {
         const teacherRequests = (teacherReqsRes.data.data || []).filter(
           (request) => dateKey(request.createdAt) === date,
         ).length;
-        const payments = parentReqs.filter(
-          (request) =>
-            request.status === "fulfilled" &&
-            request.fulfillmentType !== "postpaid" &&
-            dateKey(request.paymentSlip?.paidAt || request.createdAt) === date,
-        );
+        const point = revenueByDay.get(date);
         return {
           date,
           parentRequests,
           teacherRequests,
-          payments: payments.length,
-          revenue: payments.reduce(
-            (sum, request) =>
-              sum + (request.payment?.payable || 0),
-            0,
-          ),
+          payments: point?.deals || 0,
+          revenue: point?.net || 0,
         };
       });
       setActivityDays(activity);
@@ -302,7 +283,7 @@ export default function AdminDashboard() {
         parentRequestsToApprove: pendingParents,
         bookingsToReview: parentReqs.filter((r) => r.status === "under_review").length,
         tuitionsBooked: fulfilledReqs.length,
-        feesEarned: totalRevenue,
+        feesEarned: revenue.allTimeNet,
       });
       setTeachersWithoutCv(teachersRes.data.withoutProfileCount ?? 0);
       setApiStatus("online");
@@ -327,7 +308,9 @@ export default function AdminDashboard() {
     "parent-request:status-updated",
     "parent-request:created",
     "request:under-review",
-  ]);
+    "revenue:updated",
+    "post-payment:updated",
+  ], 800);
 
   if (!isAuthenticated) {
     return (
@@ -455,12 +438,12 @@ export default function AdminDashboard() {
               color: "text-amber-600",
             },
             {
-              label: "Payments",
+              label: "Deals closed",
               value: dailySummary.fulfilled,
               color: "text-blue-600",
             },
             {
-              label: "Daily Revenue",
+              label: "Net Revenue",
               value: `Rs. ${dailySummary.revenue.toLocaleString()}`,
               color: "text-emerald-600",
             },
@@ -495,8 +478,8 @@ export default function AdminDashboard() {
                   "Date",
                   "Parent Requests",
                   "Teacher Requests",
-                  "Payments",
-                  "Revenue",
+                  "Deals",
+                  "Net Revenue",
                   "Total Activity",
                 ].map((heading) => (
                   <th

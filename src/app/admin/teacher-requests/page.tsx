@@ -33,6 +33,37 @@ import { labelFor, optionsFor, type TeacherStatus } from "@/lib/enums";
 
 const STATUS_TABS = [{ label: "All", value: "" } as const, ...optionsFor("teacherStatus")];
 
+const OTHER = "__other__";
+
+/** Rejection reasons an admin picks from (the text stays editable). */
+const REJECTION_REASONS = [
+  "Invalid CV",
+  "Invalid ID",
+  "Invalid ID and CV",
+  "Qualification insufficient",
+  "Experience insufficient",
+  "Unclear profile photo",
+] as const;
+
+/** Remarks shown to the teacher (the text stays editable). */
+const REJECTION_REMARKS = [
+  "Please upload a valid CV.",
+  "Please upload a valid identification document such as Citizenship, NID, PAN, Driving license or any other identification document.",
+  "Additional relevant teaching experience is required.",
+  "Please upload a clear profile photo.",
+  "Qualification does not meet the platform's requirements.",
+] as const;
+
+/** The remark that usually goes with a reason, filled in until the admin edits it. */
+const REMARK_FOR_REASON: Record<string, string> = {
+  "Invalid CV": REJECTION_REMARKS[0],
+  "Invalid ID": REJECTION_REMARKS[1],
+  "Invalid ID and CV": `${REJECTION_REMARKS[0]} ${REJECTION_REMARKS[1]}`,
+  "Qualification insufficient": REJECTION_REMARKS[4],
+  "Experience insufficient": REJECTION_REMARKS[2],
+  "Unclear profile photo": REJECTION_REMARKS[3],
+};
+
 export default function TeacherRequestsPage() {
   const [requests, setRequests] = useState<TeacherProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +71,10 @@ export default function TeacherRequestsPage() {
   const [rejectTarget, setRejectTarget] = useState<TeacherProfile | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionRemarks, setRejectionRemarks] = useState("");
+  const [reasonChoice, setReasonChoice] = useState("");
+  const [remarkChoice, setRemarkChoice] = useState("");
+  // The remark text was filled in from the reason (so a new reason may replace it)
+  const [remarkAuto, setRemarkAuto] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<TeacherStatus | "">("");
@@ -125,6 +160,25 @@ export default function TeacherRequestsPage() {
     setRejectTarget(profile);
     setRejectionReason("");
     setRejectionRemarks("");
+    setReasonChoice("");
+    setRemarkChoice("");
+    setRemarkAuto(true);
+  };
+
+  const chooseReason = (choice: string) => {
+    setReasonChoice(choice);
+    setRejectionReason(choice === OTHER ? "" : choice);
+    const suggested = REMARK_FOR_REASON[choice];
+    if (remarkAuto && suggested) {
+      setRejectionRemarks(suggested);
+      setRemarkChoice(REJECTION_REMARKS.includes(suggested as (typeof REJECTION_REMARKS)[number]) ? suggested : OTHER);
+    }
+  };
+
+  const chooseRemark = (choice: string) => {
+    setRemarkChoice(choice);
+    setRejectionRemarks(choice === OTHER ? "" : choice);
+    setRemarkAuto(false);
   };
 
   return (
@@ -417,33 +471,71 @@ export default function TeacherRequestsPage() {
                 in-app notification.
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="reject-reason" className="block text-sm font-medium text-slate-700 mb-1">
                   Reason <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. CV not readable, Invalid ID document"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                <select
+                  id="reject-reason"
+                  value={reasonChoice}
+                  onChange={(e) => chooseReason(e.target.value)}
                   disabled={!!processing}
-                  autoFocus
-                />
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">Choose a reason…</option>
+                  {REJECTION_REASONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                  <option value={OTHER}>Other (type your own)</option>
+                </select>
+                {reasonChoice && (
+                  <input
+                    type="text"
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="Type the reason"
+                    aria-label="Reason text (you can edit it)"
+                    className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                    disabled={!!processing}
+                    autoFocus={reasonChoice === OTHER}
+                  />
+                )}
+                {reasonChoice && reasonChoice !== OTHER && (
+                  <p className="mt-1 text-xs text-slate-400">You can edit the text above.</p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Remarks <span className="text-slate-400">(optional)</span>
+                <label htmlFor="reject-remark" className="block text-sm font-medium text-slate-700 mb-1">
+                  Remarks <span className="text-slate-400">(shown to the teacher)</span>
                 </label>
-                <textarea
-                  value={rejectionRemarks}
-                  onChange={(e) => setRejectionRemarks(e.target.value)}
-                  placeholder="e.g. Please upload a clearer scan of your ID and resubmit your profile"
-                  rows={3}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                <select
+                  id="reject-remark"
+                  value={remarkChoice}
+                  onChange={(e) => chooseRemark(e.target.value)}
                   disabled={!!processing}
-                />
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">No remark</option>
+                  {REJECTION_REMARKS.map((r) => (
+                    <option key={r} value={r}>{r.length > 70 ? `${r.slice(0, 67)}…` : r}</option>
+                  ))}
+                  <option value={OTHER}>Other (type your own)</option>
+                </select>
+                {(remarkChoice || rejectionRemarks) && (
+                  <textarea
+                    value={rejectionRemarks}
+                    onChange={(e) => {
+                      setRejectionRemarks(e.target.value);
+                      setRemarkAuto(false);
+                    }}
+                    placeholder="Type the remark"
+                    aria-label="Remark text (you can edit it)"
+                    rows={3}
+                    className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                    disabled={!!processing}
+                  />
+                )}
               </div>
             </div>
             <div className="flex gap-3 mt-5">
@@ -452,6 +544,8 @@ export default function TeacherRequestsPage() {
                   setRejectTarget(null);
                   setRejectionReason("");
                   setRejectionRemarks("");
+                  setReasonChoice("");
+                  setRemarkChoice("");
                 }}
                 disabled={!!processing}
                 className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-40 cursor-pointer"

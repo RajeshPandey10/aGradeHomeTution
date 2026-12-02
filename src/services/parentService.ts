@@ -3,6 +3,7 @@ import type {
   Board,
   CouponType,
   Duration,
+  FulfillmentType,
   LockAction,
   PostPaymentSource,
   PostPaymentStatus,
@@ -75,7 +76,24 @@ export interface ParentProfile {
   lockedBy?: { _id: string; name: string; email: string; phoneNumber?: string };
   platformFeePercent?: number;
   /** How a fulfilled request was paid for; null/missing on older ones (prepaid). */
-  fulfillmentType?: "prepaid" | "postpaid" | null;
+  fulfillmentType?: FulfillmentType | null;
+  /** A QR payment an admin recorded (fulfillmentType "qr"); the amount is in paymentSlip. */
+  qrPayment?: {
+    proof?: { url: string; originalName?: string | null; mimeType?: string | null; size?: number } | null;
+    note?: string | null;
+    recordedBy?: { _id: string; name?: string } | string | null;
+    recordedAt?: string | null;
+  } | null;
+  /** Marked fulfilled outside the app with no teacher booked (fulfillmentType "unsold"). */
+  manualFulfillment?: {
+    reason: string;
+    revenueCollected: boolean;
+    amount: number;
+    by?: { _id: string; name?: string } | string | null;
+    at?: string;
+  } | null;
+  /** Money this request has brought in (pre/QR/unsold payments + post-payment money − refunds). */
+  revenue?: { income: number; refunded: number; postpaid: number; net: number };
   /** Id of the post payment holding the request (post-paid only). */
   postPayment?: string | null;
   /** Summary of that post payment, attached by the admin request list. */
@@ -131,6 +149,90 @@ export interface ParentProfile {
     identification?: string[];
     status?: TeacherStatus;
   };
+}
+
+export interface NotificationDispatch {
+  _id: string;
+  type?: string | null;
+  label: string;
+  title?: string | null;
+  body?: string | null;
+  target?: string | null;
+  at: string;
+  sender?: { _id: string; name?: string } | null;
+  recipients: number;
+  recipientsWithDevice: number;
+  recipientsWithoutDevice: number;
+  inbox: number;
+  devices: number;
+  delivered: number;
+  failed: number;
+  removed: number;
+  errorCodes: { code: string; count: number }[];
+  error?: string | null;
+}
+
+export interface RequestNotificationLogs {
+  request: { _id: string; name?: string; location?: string; status: RequestStatus; createdAt?: string };
+  /** When delivery tracking started; sends before this weren't recorded. */
+  trackingSince: string | null;
+  audience: { teachers: number; verifiedTeachers: number; teachersWithDevice: number };
+  totals: {
+    sends: number;
+    recipients: number;
+    devices: number;
+    delivered: number;
+    failed: number;
+    removed: number;
+    deliveryRate: number | null;
+  };
+  dispatches: NotificationDispatch[];
+  inbox: {
+    sent: number;
+    read: number;
+    unread: number;
+    readRate: number | null;
+    byTitle: {
+      title: string;
+      audience: string;
+      sent: number;
+      read: number;
+      unread: number;
+      readRate: number | null;
+      lastReadAt?: string | null;
+      firstAt?: string;
+    }[];
+  };
+  engagement: {
+    teachersInteracted: number;
+    opened: number;
+    paid: number;
+    expired: number;
+    released: number;
+    teachers: {
+      teacher: { _id: string; name?: string; email?: string; phoneNumber?: string };
+      actions: Partial<Record<LockAction, number>>;
+      lastAt: string;
+    }[];
+  };
+  failedDevices: {
+    at: string;
+    notification?: string | null;
+    user: { _id: string; name?: string; email?: string; phoneNumber?: string; role?: string } | null;
+    role?: string | null;
+    code: string;
+    removed: boolean;
+  }[];
+}
+
+export interface QrPayFields {
+  teacherId: string;
+  amount: number | string;
+  /** ISO timestamp; defaults to now on the server. */
+  paidAt?: string | null;
+  paymentRef?: string;
+  note?: string;
+  proof?: File | null;
 }
 
 export interface ParentAccount {
@@ -210,4 +312,36 @@ export const parentService = {
 
   delete: (id: string) =>
     handleRequest<void>(() => api.delete(`/api/admin/parent-requests/${id}`)),
+
+  /** The teacher paid by QR outside the app: the request becomes fulfilled (multipart, optional screenshot). */
+  qrPay: (id: string, fields: QrPayFields, onProgress?: (percent: number) => void) => {
+    const form = new FormData();
+    for (const [key, value] of Object.entries(fields)) {
+      if (value === undefined || value === null || value === "") continue;
+      if (value instanceof File) form.append(key, value, value.name);
+      else form.append(key, String(value));
+    }
+    return handleRequest<ParentProfile>(() =>
+      api.post(`/api/admin/parent-requests/${id}/qr-pay`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: onProgress
+          ? (e) => {
+              if (e.total) onProgress(Math.round((e.loaded / e.total) * 100));
+            }
+          : undefined,
+      }),
+    );
+  },
+
+  /** Fulfilled → vacant again; teachers are notified like a new request. */
+  vacate: (id: string, reason?: string) =>
+    handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/vacate`, { reason })),
+
+  /** Vacant → fulfilled outside the app ("unsold"), with any revenue collected. */
+  markFulfilled: (id: string, body: { reason: string; revenueCollected: boolean; amount?: number | string }) =>
+    handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/mark-fulfilled`, body)),
+
+  /** Devices reached, failures, reads and teacher interactions for one request's notifications. */
+  notificationLogs: (id: string) =>
+    handleRequest<RequestNotificationLogs>(() => api.get(`/api/admin/parent-requests/${id}/notification-logs`)),
 };

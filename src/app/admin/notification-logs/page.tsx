@@ -24,6 +24,8 @@ interface NotificationLog {
   message: string;
   target?: string;
   createdAt: string;
+  /** Devices reached by this send (recorded for sends from now on). */
+  delivery?: { recipients: number; devices: number; delivered: number; failed: number; removed: number } | null;
 }
 
 interface NotificationLogPage {
@@ -129,6 +131,12 @@ export default function NotificationLogsPage() {
                 {n.target || "—"}
               </span>
             )},
+            { key: "delivery", header: "Delivery", render: (n) => n.delivery ? (
+              <span className="text-xs text-slate-600" title={`${n.delivery.recipients} recipients · ${n.delivery.removed} dead devices removed`}>
+                <span className="font-semibold text-emerald-700">{n.delivery.delivered}</span>/{n.delivery.devices} devices
+                {n.delivery.failed > 0 && <span className="ml-1 text-red-600">· {n.delivery.failed} failed</span>}
+              </span>
+            ) : <span className="text-xs text-slate-300">—</span> },
             { key: "createdAt", header: "Sent At", render: (n) => (
               <span className="inline-flex items-center gap-1.5 text-slate-500">
                 <Calendar size={14} />

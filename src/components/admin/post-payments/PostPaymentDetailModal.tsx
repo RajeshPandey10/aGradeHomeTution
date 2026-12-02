@@ -30,6 +30,7 @@ const HISTORY_LABEL: Record<string, string> = {
   rejected: "Rejected",
   blacklisted: "Blacklisted",
   pending: "Moved back to pending",
+  request_vacated: "Request made vacant",
 };
 
 function Btn({

@@ -96,6 +96,19 @@ export const LOCK_ACTIONS = [
   { value: "approved", label: "Approved" },
   { value: "declined", label: "Declined" },
   { value: "fulfilled", label: "Fulfilled" },
+  { value: "vacated", label: "Made vacant" },
+  { value: "refunded", label: "Refunded" },
+] as const satisfies readonly EnumOption[];
+
+/**
+ * TuitionRequest.fulfillmentType: how a fulfilled request was paid for
+ * (null on older requests = prepaid).
+ */
+export const FULFILLMENT_TYPES = [
+  { value: "prepaid", label: "Pre-paid" },
+  { value: "qr", label: "QR" },
+  { value: "postpaid", label: "Post-paid" },
+  { value: "unsold", label: "Unsold" },
 ] as const satisfies readonly EnumOption[];
 
 // ── Post payments (backend src/utils/postPaymentLedger.js) ──────────────
@@ -184,6 +197,10 @@ export const AUDIT_ACTIONS = [
   { value: "request_deleted", label: "Request Deleted" },
   { value: "booking_approved", label: "Booking Accepted" },
   { value: "booking_declined", label: "Booking Declined" },
+  { value: "request_qr_paid", label: "QR Payment Recorded" },
+  { value: "request_vacated", label: "Request Made Vacant" },
+  { value: "request_marked_fulfilled", label: "Request Marked Fulfilled (Unsold)" },
+  { value: "payment_coupon_covered", label: "Booked Free With Coupon" },
   { value: "payment_manual_submitted", label: "Manual Payment" },
   { value: "payment_esewa_verified", label: "eSewa Payment" },
   { value: "refund_requested", label: "Refund Requested" },
@@ -202,6 +219,8 @@ export const AUDIT_ACTIONS = [
   { value: "post_payment_blacklisted", label: "Post Payment Blacklisted" },
   { value: "post_payment_pending", label: "Post Payment Reopened" },
   { value: "post_payment_deleted", label: "Post Payment Deleted" },
+  { value: "reports_generated", label: "Daily Reports Generated" },
+  { value: "reports_deleted", label: "Daily Reports Deleted" },
   { value: "notice_deleted", label: "Notice Deleted" },
   { value: "account_deleted", label: "Account Deleted" },
 ] as const satisfies readonly EnumOption[];
@@ -220,6 +239,7 @@ const ENUMS = {
   numberOfDays: SHORT_TERM_DAYS,
   requestStatus: REQUEST_STATUSES,
   lockAction: LOCK_ACTIONS,
+  fulfillmentType: FULFILLMENT_TYPES,
   postPaymentStatus: POST_PAYMENT_STATUSES,
   postPaymentSource: POST_PAYMENT_SOURCES,
   teacherStatus: TEACHER_STATUSES,
@@ -243,6 +263,7 @@ export type Level = EnumValue<"level">;
 export type Medium = EnumValue<"medium">;
 export type RequestStatus = EnumValue<"requestStatus">;
 export type LockAction = EnumValue<"lockAction">;
+export type FulfillmentType = EnumValue<"fulfillmentType">;
 export type PostPaymentStatus = EnumValue<"postPaymentStatus">;
 export type PostPaymentSource = EnumValue<"postPaymentSource">;
 export type TeacherStatus = EnumValue<"teacherStatus">;

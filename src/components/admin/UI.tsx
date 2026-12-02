@@ -17,6 +17,26 @@ const colors: Record<string, string> = {
   blacklisted: "bg-zinc-800 text-white",
   draft: "bg-slate-50 text-slate-600 border border-dashed border-slate-300",
   postpaid: "bg-violet-100 text-violet-700",
+  // how a request was paid for
+  prepaid: "bg-sky-100 text-sky-700",
+  qr: "bg-teal-100 text-teal-700",
+  unsold: "bg-stone-200 text-stone-700",
+  awaiting_review: "bg-orange-100 text-orange-700",
+  no_revenue: "bg-slate-100 text-slate-500",
+  collected: "bg-emerald-100 text-emerald-700",
+  settled: "bg-emerald-100 text-emerald-700",
+  // countdowns
+  due_today: "bg-amber-100 text-amber-800",
+  exceeded: "bg-red-100 text-red-700",
+  days_left: "bg-emerald-100 text-emerald-700",
+  // teacher history outcomes
+  active: "bg-emerald-100 text-emerald-700",
+  applying: "bg-purple-100 text-purple-700",
+  left: "bg-amber-100 text-amber-700",
+  cancelled: "bg-slate-200 text-slate-700",
+  dropped: "bg-slate-100 text-slate-500",
+  deleted: "bg-slate-100 text-slate-500",
+  vacated: "bg-amber-100 text-amber-700",
   // lock history actions
   paid: "bg-orange-100 text-orange-700",
   approved: "bg-emerald-100 text-emerald-700",

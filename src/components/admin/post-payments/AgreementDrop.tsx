@@ -22,6 +22,7 @@ export function AgreementDrop({
   currentName,
   invalid,
   disabled,
+  noun = "agreement",
 }: {
   file: File | null;
   onChange: (file: File | null) => void;
@@ -29,6 +30,8 @@ export function AgreementDrop({
   currentName?: string | null;
   invalid?: boolean;
   disabled?: boolean;
+  /** What the file is, for the prompt text ("agreement", "payment screenshot"). */
+  noun?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -126,7 +129,7 @@ export function AgreementDrop({
       >
         {preparing ? <Loader2 size={22} className="animate-spin text-blue-500" /> : <Upload size={22} className="text-slate-400" />}
         <span className="text-sm font-medium text-slate-700">
-          {preparing ? "Preparing file…" : currentName ? "Drop a new file to replace the agreement" : "Drop the agreement here, or click to choose"}
+          {preparing ? "Preparing file…" : currentName ? `Drop a new file to replace the ${noun}` : `Drop the ${noun} here, or click to choose`}
         </span>
         <span className="text-xs text-slate-500">PDF, JPG, JPEG or PNG · up to 15 MB</span>
       </button>

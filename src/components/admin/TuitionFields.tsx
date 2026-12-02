@@ -25,7 +25,7 @@ import {
 import type { CreateParentRequestPayload, ParentProfile } from "@/services/parentService";
 
 export const inputClass = (invalid?: boolean) =>
-  `w-full rounded-lg border px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+  `w-full rounded-lg border bg-white px-3.5 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
     invalid ? "border-red-300 focus:ring-red-500" : "border-slate-300 focus:ring-blue-500"
   }`;
 
@@ -44,14 +44,12 @@ export function Field({
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wider text-slate-400">
-        {label}
-      </span>
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">{label}</span>
       {children}
       {error ? (
         <span className="mt-1 block text-xs text-red-600">{error}</span>
       ) : hint ? (
-        <span className="mt-1 block text-xs text-slate-400">{hint}</span>
+        <span className="mt-1 block text-xs text-slate-500">{hint}</span>
       ) : null}
     </label>
   );
@@ -346,7 +344,7 @@ export function StudentsSection({
         const err = (k: keyof Student) => errors[`students.${i}.${k}`];
         return (
           <div key={i} className={several ? "rounded-lg border border-slate-200 p-4" : ""}>
-            {several && <p className="mb-3 text-xs font-semibold text-slate-700">Student {i + 1}</p>}
+            {several && <p className="mb-3 text-sm font-semibold text-slate-800">Student {i + 1}</p>}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <Field label="Board" error={err("board")}>
                 <Select

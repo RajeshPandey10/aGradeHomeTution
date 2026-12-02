@@ -21,12 +21,11 @@ import {
   ShieldCheck,
   RotateCcw,
   Mail,
-  HelpCircle,
-  UserSquare2,
-  Quote,
-  BarChart3,
   MonitorPlay,
   HandCoins,
+  Map as MapIcon,
+  TrendingUp,
+  FileDown,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
@@ -35,11 +34,6 @@ const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/notices", label: "Notices", icon: FileText },
   { href: "/admin/cms", label: "CMS", icon: FileSpreadsheet },
-  { href: "/admin/contact-messages", label: "Contact Messages", icon: Mail },
-  { href: "/admin/faq-items", label: "FAQ", icon: HelpCircle },
-  { href: "/admin/team", label: "Team", icon: UserSquare2 },
-  { href: "/admin/testimonials", label: "Testimonials", icon: Quote },
-  { href: "/admin/site-stats", label: "Homepage Stats", icon: BarChart3 },
   { href: "/admin/parents", label: "Parents", icon: Users },
   { href: "/admin/teachers", label: "Teachers", icon: GraduationCap },
   {
@@ -57,9 +51,12 @@ const navItems = [
     label: "Parent Requests",
     icon: ClipboardList,
   },
+  { href: "/admin/map", label: "Map", icon: MapIcon },
   { href: "/admin/post-payments", label: "Post Payments", icon: HandCoins },
   { href: "/admin/refunds", label: "Refunds", icon: RotateCcw },
   { href: "/admin/payments", label: "Pre Payments", icon: CreditCard },
+  { href: "/admin/revenue", label: "Revenue", icon: TrendingUp },
+  { href: "/admin/reports", label: "Daily Reports", icon: FileDown },
   { href: "/admin/coupons", label: "Coupons", icon: Ticket },
   { href: "/admin/notifications", label: "Send Notification", icon: Bell },
   {

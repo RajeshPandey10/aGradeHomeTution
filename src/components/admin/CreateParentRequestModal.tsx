@@ -122,11 +122,17 @@ function toPayload(form: FormState): CreateParentRequestPayload {
   };
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+function SectionTitle({ step, children, hint }: { step: number; children: React.ReactNode; hint?: string }) {
   return (
-    <h3 className="border-b border-slate-200 pb-1 text-xs font-semibold uppercase tracking-wider text-blue-600">
-      {children}
-    </h3>
+    <div className="flex items-center gap-3 border-b border-slate-200 pb-2">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold text-white">
+        {step}
+      </span>
+      <div>
+        <h3 className="text-base font-semibold text-slate-900">{children}</h3>
+        {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -266,10 +272,47 @@ export default function CreateParentRequestModal({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="New Parent Request" wide>
-      <div className="max-h-[70vh] space-y-6 overflow-y-auto pr-1 text-sm">
+    <Modal
+      open={open}
+      onClose={() => !submitting && onClose()}
+      title="New Parent Request"
+      size="xl"
+      tall
+      footer={
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            onClick={reset}
+            disabled={submitting}
+            className="cursor-pointer rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
+          >
+            Clear form
+          </button>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 px-6 py-3 text-[15px] font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 sm:flex-none"
+            >
+              <X size={18} /> Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting}
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-[15px] font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-40 sm:flex-none"
+            >
+              <CheckCircle size={18} />
+              {submitting ? "Saving…" : form.publish ? "Create & publish" : "Save as pending"}
+            </button>
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-8 text-sm">
         <section className="space-y-4">
-          <SectionTitle>Contact</SectionTitle>
+          <SectionTitle step={1}>Contact</SectionTitle>
           <Field
             label="Parent account (optional)"
             hint={
@@ -310,7 +353,7 @@ export default function CreateParentRequestModal({
         </section>
 
         <section className="space-y-4">
-          <SectionTitle>Location</SectionTitle>
+          <SectionTitle step={2} hint="Search a place or click the map to drop the pin">Location</SectionTitle>
           <LocationPicker
             key={pickerKey}
             latitude={form.latitude}
@@ -341,28 +384,26 @@ export default function CreateParentRequestModal({
         </section>
 
         <section className="space-y-4">
-          <SectionTitle>Tuition</SectionTitle>
+          <SectionTitle step={3}>Tuition</SectionTitle>
           <TuitionFieldsSection value={form} errors={errors} onChange={updateTuition} />
         </section>
 
         <section className="space-y-4">
-          <SectionTitle>{form.students.length > 1 ? "Students" : "Student"}</SectionTitle>
+          <SectionTitle step={4}>{form.students.length > 1 ? "Students" : "Student"}</SectionTitle>
           <StudentsSection students={form.students} errors={errors} onChange={updateStudent} />
         </section>
 
         <section className="space-y-4">
-          <SectionTitle>Schedule & budget</SectionTitle>
+          <SectionTitle step={5}>Schedule &amp; budget</SectionTitle>
           <div className="space-y-3">
-            <span className="block text-xs font-medium uppercase tracking-wider text-slate-400">
-              Preferred time slots
-            </span>
+            <span className="block text-sm font-medium text-slate-700">Preferred time slots</span>
             {form.slots.map((slot, i) => (
               <div key={i}>
                 <div className="flex items-center gap-2">
                   <input
                     type="time"
                     aria-label={`Slot ${i + 1} start`}
-                    className={`${inputClass(!!errors[`slots.${i}`])} max-w-40`}
+                    className={`${inputClass(!!errors[`slots.${i}`])} max-w-48`}
                     value={slot.start}
                     onChange={(e) => updateSlot(i, { start: e.target.value })}
                   />
@@ -370,7 +411,7 @@ export default function CreateParentRequestModal({
                   <input
                     type="time"
                     aria-label={`Slot ${i + 1} end`}
-                    className={`${inputClass(!!errors[`slots.${i}`])} max-w-40`}
+                    className={`${inputClass(!!errors[`slots.${i}`])} max-w-48`}
                     value={slot.end}
                     onChange={(e) => updateSlot(i, { end: e.target.value })}
                   />
@@ -381,9 +422,9 @@ export default function CreateParentRequestModal({
                       onClick={() =>
                         setForm((f) => ({ ...f, slots: f.slots.filter((_, j) => j !== i) }))
                       }
-                      className="cursor-pointer rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                      className="cursor-pointer rounded-lg p-2.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
                     >
-                      <Trash2 size={16} />
+                      <Trash2 size={18} />
                     </button>
                   )}
                 </div>
@@ -396,9 +437,9 @@ export default function CreateParentRequestModal({
               <button
                 type="button"
                 onClick={() => setForm((f) => ({ ...f, slots: [...f.slots, { start: "", end: "" }] }))}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-blue-600 hover:text-blue-700"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-blue-300 px-3.5 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50"
               >
-                <Plus size={14} /> Add a second slot
+                <Plus size={16} /> Add a second slot
               </button>
             )}
           </div>
@@ -424,17 +465,17 @@ export default function CreateParentRequestModal({
           </Field>
         </section>
 
-        <section className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
               checked={form.publish}
               onChange={(e) => update("publish", e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-blue-600"
+              className="mt-0.5 h-5 w-5 accent-blue-600"
             />
             <span>
-              <span className="block font-medium text-slate-900">Publish now</span>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-[15px] font-medium text-slate-900">Publish now</span>
+              <span className="block text-sm text-slate-500">
                 Makes it live and notifies all teachers. Untick to save it as pending and
                 approve later.
               </span>
@@ -442,35 +483,6 @@ export default function CreateParentRequestModal({
           </label>
         </section>
 
-        <div className="flex flex-col-reverse gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-between">
-          <button
-            type="button"
-            onClick={reset}
-            disabled={submitting}
-            className="cursor-pointer text-sm font-medium text-slate-500 hover:text-slate-700 disabled:opacity-40"
-          >
-            Clear form
-          </button>
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 sm:flex-none"
-            >
-              <X size={16} /> Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={submitting}
-              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:opacity-40 sm:flex-none"
-            >
-              <CheckCircle size={16} />
-              {submitting ? "Saving…" : form.publish ? "Create & publish" : "Save as pending"}
-            </button>
-          </div>
-        </div>
       </div>
     </Modal>
   );

@@ -16,6 +16,8 @@ import { SearchInput } from "@/components/admin/SearchInput";
 import { matchesSearch } from "@/lib/search";
 import { fromLocalInput, toLocalInput } from "@/lib/datetime";
 import { getErrorMessage } from "@/lib/errors";
+import { isAxiosError } from "axios";
+import { formatShortDate, formatTime } from "@/lib/nepalTime";
 import { optionsFor, type CouponType } from "@/lib/enums";
 
 type FormData = {
@@ -45,6 +47,7 @@ export default function CouponsPage() {
   const [deleting, setDeleting] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const toast = useToast();
 
   const fetchData = useCallback(async () => {
@@ -65,6 +68,7 @@ export default function CouponsPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm);
+    setErrors({});
     setShowForm(true);
   };
 
@@ -77,19 +81,43 @@ export default function CouponsPage() {
       maxUses: coupon.maxUses !== null ? String(coupon.maxUses) : "",
       expiresAt: toLocalInput(coupon.expiresAt),
     });
+    setErrors({});
     setShowForm(true);
   };
 
+  /** Same rules as the backend (couponController.readCouponForm). */
+  const validate = (): Record<string, string> => {
+    const next: Record<string, string> = {};
+    if (!editing) {
+      const code = form.code.trim();
+      if (!code) next.code = "Code is required";
+      else if (!/^[A-Z0-9][A-Z0-9_-]{1,39}$/.test(code)) next.code = "Use 2–40 letters, numbers, - or _ (no spaces)";
+    }
+    const value = Number(form.couponValue);
+    if (form.couponValue === "" || !Number.isFinite(value)) next.couponValue = "Value is required";
+    else if (value <= 0) next.couponValue = "Value must be more than 0";
+    else if (form.couponType === "percentage" && value > 100) next.couponValue = "Percentage cannot exceed 100";
+    if (form.maxUses !== "") {
+      const n = Number(form.maxUses);
+      if (!Number.isInteger(n) || n < 1) next.maxUses = "A whole number of 1 or more (empty = unlimited)";
+    }
+    if (form.expiresAt) {
+      const iso = fromLocalInput(form.expiresAt);
+      const unchanged = editing?.expiresAt && iso && Math.abs(new Date(iso).getTime() - new Date(editing.expiresAt).getTime()) < 60_000;
+      if (!iso) next.expiresAt = "Enter a valid date and time";
+      else if (!unchanged && new Date(iso).getTime() <= Date.now()) next.expiresAt = "Expiry must be in the future";
+    }
+    return next;
+  };
+
   const handleSave = async () => {
-    if (!form.code.trim() || !form.couponValue) {
-      toast.error("Code and value are required");
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length) {
+      toast.error(Object.values(found)[0]);
       return;
     }
     const value = Number(form.couponValue);
-    if (form.couponType === "percentage" && value > 100) {
-      toast.error("Percentage cannot exceed 100");
-      return;
-    }
 
     setSaving(true);
     try {
@@ -114,8 +142,13 @@ export default function CouponsPage() {
       setShowForm(false);
       setForm(emptyForm);
       setEditing(null);
+      setErrors({});
       fetchData();
     } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 400) {
+        const fieldErrors = (err.response.data as { errors?: Record<string, string> })?.errors;
+        if (fieldErrors) setErrors(fieldErrors);
+      }
       toast.error(
         getErrorMessage(
           err,
@@ -165,6 +198,8 @@ export default function CouponsPage() {
       c.couponType === "percentage" ? `${c.couponValue}%` : `Rs. ${c.couponValue}`,
       // "deactivated" rather than "inactive" so searching "active" finds only active coupons
       c.isActive ? "active" : "deactivated",
+      c.expiresAt && new Date(c.expiresAt).getTime() <= Date.now() && "expired",
+      c.maxUses !== null && c.usedCount >= c.maxUses && "used up",
     ]),
   );
 
@@ -230,6 +265,7 @@ export default function CouponsPage() {
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase"
                   disabled={saving || !!editing}
                 />
+                  {errors.code && <p className="mt-1 text-xs text-red-600">{errors.code}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -272,6 +308,7 @@ export default function CouponsPage() {
                     min={0}
                     max={form.couponType === "percentage" ? 100 : undefined}
                   />
+                  {errors.couponValue && <p className="mt-1 text-xs text-red-600">{errors.couponValue}</p>}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -289,7 +326,9 @@ export default function CouponsPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     disabled={saving}
                     min={1}
+                    step={1}
                   />
+                  {errors.maxUses && <p className="mt-1 text-xs text-red-600">{errors.maxUses}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
@@ -305,6 +344,19 @@ export default function CouponsPage() {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     disabled={saving}
                   />
+                  {errors.expiresAt ? (
+                    <p className="mt-1 text-xs text-red-600">{errors.expiresAt}</p>
+                  ) : form.expiresAt ? (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, expiresAt: "" })}
+                      className="mt-1 cursor-pointer text-xs font-medium text-blue-600 hover:underline"
+                    >
+                      Clear (never expires)
+                    </button>
+                  ) : (
+                    <p className="mt-1 text-xs text-slate-400">Empty = never expires</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -322,7 +374,7 @@ export default function CouponsPage() {
               </button>
               <button
                 onClick={handleSave}
-                disabled={saving || !form.code.trim() || !form.couponValue}
+                disabled={saving || !form.code.trim() || form.couponValue === ""}
                 className="flex-1 px-4 py-2.5 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-40 cursor-pointer inline-flex items-center justify-center gap-2"
               >
                 {saving && <Loader2 size={16} className="animate-spin" />}
@@ -379,11 +431,14 @@ export default function CouponsPage() {
             },
             {
               key: "usage",
-              header: "Usage",
+              header: "Uses",
               render: (c) => (
-                <span className="text-slate-500">
+                <span className="text-slate-600 tabular-nums">
                   {c.usedCount}
-                  {c.maxUses !== null ? ` / ${c.maxUses}` : " / ∞"}
+                  {c.maxUses !== null ? ` / ${c.maxUses}` : " / unlimited"}
+                  {c.maxUses !== null && c.usedCount < c.maxUses && (
+                    <span className="ml-1 text-xs text-slate-400">({c.maxUses - c.usedCount} left)</span>
+                  )}
                 </span>
               ),
             },
@@ -391,9 +446,9 @@ export default function CouponsPage() {
               key: "expires",
               header: "Expires",
               render: (c) => (
-                <span className="text-slate-500">
+                <span className="text-slate-600">
                   {c.expiresAt
-                    ? new Date(c.expiresAt).toLocaleDateString()
+                    ? `${formatShortDate(c.expiresAt)}, ${formatTime(c.expiresAt)}`
                     : "Never"}
                 </span>
               ),
@@ -402,16 +457,25 @@ export default function CouponsPage() {
               key: "status",
               header: "Status",
               render: (c) => (
-                <button
-                  onClick={() => handleToggle(c)}
-                  disabled={toggling === c._id}
-                  className="cursor-pointer"
-                >
-                  <StatusBadge
-                    status={c.isActive ? "verified" : "rejected"}
-                    label={c.isActive ? "Active" : "Deactivated"}
-                  />
-                </button>
+                <span className="inline-flex items-center gap-1.5">
+                  <button
+                    onClick={() => handleToggle(c)}
+                    disabled={toggling === c._id}
+                    className="cursor-pointer"
+                    title={c.isActive ? "Click to deactivate" : "Click to activate"}
+                  >
+                    <StatusBadge
+                      status={c.isActive ? "verified" : "rejected"}
+                      label={c.isActive ? "Active" : "Deactivated"}
+                    />
+                  </button>
+                  {c.expiresAt && new Date(c.expiresAt).getTime() <= Date.now() && (
+                    <StatusBadge status="no_revenue" label="Expired" />
+                  )}
+                  {c.maxUses !== null && c.usedCount >= c.maxUses && (
+                    <StatusBadge status="no_revenue" label="Used up" />
+                  )}
+                </span>
               ),
             },
             {

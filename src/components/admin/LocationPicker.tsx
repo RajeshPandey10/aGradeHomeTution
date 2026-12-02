@@ -10,6 +10,8 @@ type LocationPickerProps = {
   latitude?: number | null;
   longitude?: number | null;
   onChange: (location: { label: string; latitude: number; longitude: number }) => void;
+  /** Tailwind height classes for the map (default: tall and easy to use). */
+  mapClassName?: string;
 };
 
 const DEFAULT_CENTER: [number, number] = [27.7172, 85.324];
@@ -110,6 +112,7 @@ export default function LocationPicker({
   latitude,
   longitude,
   onChange,
+  mapClassName = "h-[min(58vh,520px)] min-h-80",
 }: LocationPickerProps) {
   const hasInitial = typeof latitude === "number" && typeof longitude === "number";
   const [position, setPosition] = useState<[number, number]>(
@@ -240,7 +243,7 @@ export default function LocationPicker({
         <div className="flex gap-2">
           <div className="relative min-w-0 flex-1">
             <Search
-              size={16}
+              size={18}
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
@@ -261,7 +264,7 @@ export default function LocationPicker({
               aria-activedescendant={showList && places[active] ? `${listId}-${active}` : undefined}
               aria-invalid={!!inputError}
               autoComplete="off"
-              className={`w-full rounded-lg border py-2 pl-9 pr-9 text-sm text-slate-900 focus:outline-none focus:ring-2 ${
+              className={`w-full rounded-lg border py-3 pl-10 pr-10 text-[15px] text-slate-900 focus:outline-none focus:ring-2 ${
                 inputError
                   ? "border-red-300 focus:ring-red-500"
                   : "border-slate-300 focus:ring-blue-500"
@@ -278,9 +281,9 @@ export default function LocationPicker({
             type="button"
             onClick={submit}
             disabled={!trimmed}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-600 px-5 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Go
+            <Search size={16} /> Find
           </button>
         </div>
 
@@ -323,7 +326,7 @@ export default function LocationPicker({
                     type="button"
                     onMouseEnter={() => setActive(i)}
                     onClick={() => choosePlace(place)}
-                    className={`flex w-full cursor-pointer items-start gap-2.5 px-3 py-2 text-left ${
+                    className={`flex w-full cursor-pointer items-start gap-2.5 px-3.5 py-2.5 text-left ${
                       i === active ? "bg-blue-50" : ""
                     }`}
                   >
@@ -341,8 +344,8 @@ export default function LocationPicker({
         {inputError && <p className="mt-1 text-xs text-red-600">{inputError}</p>}
       </div>
 
-      <div className="h-64 overflow-hidden rounded-lg border border-slate-300">
-        <MapContainer center={position} zoom={13} className="h-full w-full">
+      <div className={`${mapClassName} overflow-hidden rounded-xl border border-slate-300 shadow-sm`}>
+        <MapContainer center={position} zoom={13} scrollWheelZoom className="h-full w-full">
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -352,13 +355,13 @@ export default function LocationPicker({
           {selected && (
             <CircleMarker
               center={position}
-              radius={8}
-              pathOptions={{ color: "#2563eb", fillColor: "#3b82f6", fillOpacity: 0.8 }}
+              radius={11}
+              pathOptions={{ color: "#1d4ed8", weight: 3, fillColor: "#3b82f6", fillOpacity: 0.85 }}
             />
           )}
         </MapContainer>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-sm text-slate-600">
         {selected ? (
           <>
             Selected{" "}
