@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import { memo } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 export interface Column<T> {
@@ -8,12 +10,59 @@ export interface Column<T> {
   render: (item: T) => React.ReactNode;
   /** Extra classes for this column's cells (e.g. "text-right"). */
   className?: string;
+  /** Keeps the column in view while the table scrolls sideways. */
+  sticky?: "left" | "right";
+}
+
+// A pinned column sits over the ones scrolling under it: same background as
+// its row, and a soft edge on the scrolling side.
+const STICKY_EDGE = {
+  left: "left-0 shadow-[6px_0_8px_-6px_rgba(15,23,42,0.18)]",
+  right: "right-0 shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)]",
+} as const;
+
+/** The nearest ancestor that scrolls vertically (the admin <main>), if any. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const { overflowY } = getComputedStyle(p);
+    if (overflowY === "auto" || overflowY === "scroll") return p;
+  }
+  return null;
+}
+
+/**
+ * The height that lets a box reach the bottom of its scrolling area (less
+ * that area's bottom padding) when the area is scrolled to the top, so the
+ * box's own scrollbars are on screen. Re-measured on resize and when `key`
+ * changes (e.g. the rows, which can change what sits above the box).
+ */
+function useFillHeight(enabled: boolean, key: unknown) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    const measure = () => {
+      const parent = scrollParent(el);
+      const areaTop = parent ? parent.getBoundingClientRect().top : 0;
+      const areaHeight = parent ? parent.clientHeight : window.innerHeight;
+      const padBottom = parent ? parseFloat(getComputedStyle(parent).paddingBottom) || 0 : 0;
+      const top = el.getBoundingClientRect().top - areaTop + (parent?.scrollTop || 0);
+      setHeight(Math.max(320, Math.floor(areaHeight - top - padBottom)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [enabled, key]);
+  return { ref, height };
 }
 
 /**
  * A table of rows. `compact` keeps every row on one line with tight
  * padding (long values are cut with an ellipsis and shown in full on hover
- * where the cell sets a title).
+ * where the cell sets a title). The table scrolls sideways (and, with
+ * `maxHeight`, up and down under a header that stays in view) with
+ * scrollbars that are always shown.
  */
 export function DataTable<T extends { _id: string }>({
   columns,
@@ -21,6 +70,7 @@ export function DataTable<T extends { _id: string }>({
   onRowClick,
   compact = false,
   minWidth = 700,
+  maxHeight,
 }: {
   columns: Column<T>[];
   data: T[];
@@ -28,45 +78,61 @@ export function DataTable<T extends { _id: string }>({
   compact?: boolean;
   /** Below this width the table scrolls sideways instead of squashing. */
   minWidth?: number;
+  /**
+   * Caps the table's height: a CSS length (e.g. "calc(100dvh - 11rem)"), or
+   * "fill" to reach the bottom of the screen from where the table starts.
+   * Longer tables scroll inside, which keeps the sideways scrollbar on
+   * screen.
+   */
+  maxHeight?: string;
 }) {
+  const fill = useFillHeight(maxHeight === "fill", data.length);
   if (data.length === 0) return null;
 
-  const cellPad = compact ? "px-3 py-2" : "px-5 py-3.5";
-  const headPad = compact ? "px-3 py-2.5" : "px-5 py-3.5";
+  const capped = maxHeight === "fill" ? (fill.height != null ? `${fill.height}px` : undefined) : maxHeight;
+
+  const cellPad = compact ? "px-3.5 py-2.5" : "px-5 py-3.5";
+  const headPad = compact ? "px-3.5 py-3" : "px-5 py-3.5";
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden overflow-x-auto">
-      <table className="w-full" style={{ minWidth }}>
+    <div
+      ref={fill.ref}
+      // `isolate` keeps the pinned header's and columns' z-index inside the
+      // table, so menus from the navbar or toolbar still open above it
+      className="scrollbar-visible isolate overflow-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white"
+      style={capped ? { maxHeight: capped } : undefined}
+    >
+      <table className="w-full border-separate border-spacing-0" style={{ minWidth }}>
         <thead>
-          <tr className="border-b border-slate-200 bg-slate-50/50">
+          <tr className="bg-slate-100">
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`text-left ${headPad} text-xs font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap ${col.className || ""}`}
+                className={`sticky top-0 ${col.sticky ? `${STICKY_EDGE[col.sticky]} z-30` : "z-20"} border-b border-slate-200 bg-slate-100 text-left ${headPad} whitespace-nowrap text-[13px] font-semibold uppercase tracking-wide text-slate-600 ${col.className || ""}`}
               >
                 {col.header}
               </th>
             ))}
-            {onRowClick && !compact && <th className="w-10" />}
+            {onRowClick && !compact && <th className="sticky top-0 z-20 w-10 border-b border-slate-200 bg-slate-100" />}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="[&>tr:last-child>td]:border-b-0">
           {data.map((item) => (
             <tr
               key={item._id}
-              className={`group transition-colors ${onRowClick ? "cursor-pointer hover:bg-slate-50" : "hover:bg-slate-50/50"}`}
+              className={`group bg-white transition-colors even:bg-slate-50 ${onRowClick ? "cursor-pointer hover:bg-blue-50" : "hover:bg-slate-100"}`}
               onClick={() => onRowClick?.(item)}
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`${cellPad} text-sm ${compact ? "whitespace-nowrap" : ""} ${col.className || ""}`}
+                  className={`${cellPad} border-b border-slate-100 text-[15px] text-slate-800 ${compact ? "whitespace-nowrap" : ""} ${col.sticky ? `sticky ${STICKY_EDGE[col.sticky]} z-10 bg-inherit` : ""} ${col.className || ""}`}
                 >
                   {col.render(item)}
                 </td>
               ))}
               {onRowClick && !compact && (
-                <td className="pr-4 text-slate-300 group-hover:text-slate-500 transition-colors">
+                <td className="border-b border-slate-100 pr-4 text-slate-300 transition-colors group-hover:text-slate-500">
                   <ChevronRight size={16} />
                 </td>
               )}

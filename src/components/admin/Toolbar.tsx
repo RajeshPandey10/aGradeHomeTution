@@ -45,19 +45,19 @@ export function FilterPills<V extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-              active ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+              active ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
             {opt.label}
             {typeof opt.count === "number" && (
               <span
-                className={`ml-1.5 inline-flex min-w-4.5 justify-center rounded-full px-1 text-[10px] font-semibold ${
+                className={`ml-1.5 inline-flex min-w-5 justify-center rounded-full px-1.5 text-xs font-semibold ${
                   active
                     ? "bg-white text-blue-700"
                     : opt.alert && opt.count > 0
                       ? "bg-orange-500 text-white"
-                      : "bg-white text-slate-500"
+                      : "bg-white text-slate-600"
                 }`}
               >
                 {opt.count}
@@ -83,11 +83,11 @@ export function ViewToggle({ grouped, onChange }: { grouped: boolean; onChange: 
           type="button"
           aria-pressed={grouped === opt.value}
           onClick={() => onChange(opt.value)}
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-            grouped === opt.value ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
+          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors ${
+            grouped === opt.value ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"
           }`}
         >
-          <opt.icon size={13} /> {opt.label}
+          <opt.icon size={14} /> {opt.label}
         </button>
       ))}
     </div>
@@ -107,7 +107,7 @@ export function CompactSearch({
   className?: string;
 }) {
   return (
-    <div className={`relative w-full sm:w-60 ${className}`}>
+    <div className={`relative w-full sm:w-64 ${className}`}>
       <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input
         type="search"
@@ -116,7 +116,7 @@ export function CompactSearch({
         onKeyDown={(e) => e.key === "Escape" && onChange("")}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-8 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
+        className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-8 pr-8 text-[15px] text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button
@@ -192,7 +192,7 @@ export function Dropdown<V extends string>({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium transition-colors ${
           active ? "border-blue-300 bg-blue-50 text-blue-700" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
         }`}
       >

@@ -80,21 +80,21 @@ export const DayBlock = memo(function DayBlock({
   return (
     <section aria-label={day ? formatDayHeading(day) : "No date"} className="rounded-2xl border border-slate-200 bg-white/60 p-2.5 sm:p-3">
       <header className="mb-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1">
-        <h2 className="text-sm font-semibold text-slate-900 sm:text-[15px]">
+        <h2 className="text-[15px] font-semibold text-slate-900 sm:text-base">
           {day ? formatDayHeading(day) : "Undated"}
         </h2>
         {relative && (
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">{relative}</span>
+          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{relative}</span>
         )}
-        <span className="text-xs text-slate-500">
+        <span className="text-sm text-slate-600">
           {count} {count === 1 ? countLabel[0] : countLabel[1]}
         </span>
         {stats.map((stat) => (
           <span
             key={stat.label}
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs ring-1 ring-inset ${toneClass[stat.tone || "slate"]}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] ring-1 ring-inset ${toneClass[stat.tone || "slate"]}`}
           >
-            <span className="opacity-75">{stat.label}</span>
+            <span className="opacity-80">{stat.label}</span>
             <span className="font-semibold tabular-nums">{stat.value}</span>
           </span>
         ))}

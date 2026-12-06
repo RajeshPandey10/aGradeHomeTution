@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { CheckCircle, Plus, Trash2, X } from "lucide-react";
+import { CheckCircle, Lock, Plus, Trash2, X } from "lucide-react";
 import { Modal } from "@/components/admin/Modal";
 import {
   Field,
@@ -44,6 +44,8 @@ type FormState = TuitionFieldValues & {
   slots: Slot[];
   salary: string;
   requirements: string;
+  /** Admin-only note; required here, never shown in the apps. */
+  adminNote: string;
   publish: boolean;
 };
 
@@ -59,6 +61,7 @@ const initialForm = (): FormState => ({
   slots: [{ start: "", end: "" }],
   salary: "",
   requirements: "",
+  adminNote: "",
   publish: true,
 });
 
@@ -88,6 +91,7 @@ function validate(form: FormState) {
   }
   required("location", "Enter the location or pick it on the map");
   required("salary", "Enter the salary");
+  required("adminNote", "Add a note for the team (only admins see it)");
   if (form.salary.trim() && !/\d/.test(form.salary)) errors.salary = "Salary needs an amount";
 
   const filledSlots = form.slots.filter((s) => s.start || s.end);
@@ -119,6 +123,7 @@ function toPayload(form: FormState): CreateParentRequestPayload {
       .map((s) => ({ start: to12Hour(s.start), end: to12Hour(s.end) })),
     salary: form.salary.trim(),
     requirements: form.requirements.trim() || undefined,
+    adminNote: form.adminNote.trim(),
   };
 }
 
@@ -461,6 +466,24 @@ export default function CreateParentRequestModal({
               value={form.requirements}
               onChange={(e) => update("requirements", e.target.value)}
               placeholder="Special learning needs, preferences or notes for the teacher"
+            />
+          </Field>
+        </section>
+
+        <section className="space-y-4">
+          <SectionTitle step={6} hint="Only admins see this. It is not shown to the parent or teachers, or anywhere in the app.">
+            <span className="inline-flex items-center gap-1.5">
+              Admin note <Lock size={14} className="text-slate-400" aria-hidden />
+            </span>
+          </SectionTitle>
+          <Field label="Note" error={errors.adminNote}>
+            <textarea
+              rows={3}
+              className={`${inputClass(!!errors.adminNote)} ${errors.adminNote ? "" : "bg-amber-50/60"}`}
+              value={form.adminNote}
+              maxLength={2000}
+              onChange={(e) => update("adminNote", e.target.value)}
+              placeholder="e.g. Called on phone by the mother; wants a teacher from next week"
             />
           </Field>
         </section>

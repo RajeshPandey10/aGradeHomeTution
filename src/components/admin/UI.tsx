@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { Check, type LucideIcon } from "lucide-react";
 import { labelFor, type EnumKind } from "@/lib/enums";
 
 const colors: Record<string, string> = {
@@ -11,7 +12,10 @@ const colors: Record<string, string> = {
   ongoing: "bg-purple-100 text-purple-700",
   under_review: "bg-orange-100 text-orange-700",
   not_submitted: "bg-slate-100 text-slate-600",
-  fulfilled: "bg-emerald-100 text-emerald-700",
+  // Calm grey with a tick, so a fulfilled request's status never looks like
+  // its (green) payment status next to it; the colours stay on rows that
+  // still need something.
+  fulfilled: "bg-slate-200 text-slate-800",
   // post payments
   converted: "bg-emerald-100 text-emerald-700",
   blacklisted: "bg-zinc-800 text-white",
@@ -22,7 +26,7 @@ const colors: Record<string, string> = {
   qr: "bg-teal-100 text-teal-700",
   unsold: "bg-stone-200 text-stone-700",
   awaiting_review: "bg-orange-100 text-orange-700",
-  no_revenue: "bg-slate-100 text-slate-500",
+  no_revenue: "bg-white text-slate-500 ring-1 ring-inset ring-slate-300",
   collected: "bg-emerald-100 text-emerald-700",
   settled: "bg-emerald-100 text-emerald-700",
   // countdowns
@@ -48,6 +52,10 @@ const colors: Record<string, string> = {
   replied: "bg-emerald-100 text-emerald-700",
 };
 
+const icons: Record<string, LucideIcon> = {
+  fulfilled: Check,
+};
+
 /**
  * A coloured pill for a status value. Pass `kind` to show that enum's label
  * (src/lib/enums.ts), or `label` for anything else; colours follow `status`.
@@ -61,8 +69,12 @@ export const StatusBadge = memo(function StatusBadge({
   kind?: EnumKind;
   label?: string;
 }) {
+  const Icon = icons[status];
   return (
-    <span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium ${colors[status] || "bg-slate-100 text-slate-700"}`}>
+    <span
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium ${colors[status] || "bg-slate-100 text-slate-700"}`}
+    >
+      {Icon && <Icon size={13} className="-ml-0.5 shrink-0" aria-hidden />}
       {label ?? (kind ? labelFor(kind, status) : status.replace(/_/g, " "))}
     </span>
   );

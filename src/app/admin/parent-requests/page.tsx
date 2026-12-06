@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, MapPin, Plus } from "lucide-react";
+import { Eye, MapPin, Plus, StickyNote } from "lucide-react";
 import CreateParentRequestModal from "@/components/admin/CreateParentRequestModal";
 import EditParentRequestModal from "@/components/admin/EditParentRequestModal";
 import { PageHeader, DataTable, type Column } from "@/components/admin/DataTable";
@@ -42,6 +42,11 @@ import { parentService, populatedUser, type ParentProfile } from "@/services/par
 const priority = (status: RequestStatus) => (status === "under_review" ? 0 : status === "pending" ? 1 : 2);
 
 const VIEW_KEY = "admin.parentRequests.grouped";
+
+// The list fills the screen under the page header and toolbar, and a long
+// day block fits the screen, so the table's own scrollbars (down and
+// sideways) are always in view.
+const BLOCK_MAX_HEIGHT = "max(20rem, calc(100dvh - 11rem))";
 
 export default function ParentRequestsPage() {
   const toast = useToast();
@@ -251,6 +256,7 @@ export default function ParentRequestsPage() {
         r.level,
         r.medium,
         r.requirements,
+        r.adminNote,
         r.parent?.name,
         r.parent?.email,
         r.parent?.phoneNumber,
@@ -294,11 +300,19 @@ export default function ParentRequestsPage() {
       {
         key: "name",
         header: "Name",
+        sticky: "left",
         render: (r) => (
-          <div className="max-w-44">
-            <span className="block truncate font-medium text-slate-900" title={r.name}>{r.name}</span>
+          <div className="max-w-52">
+            <span className="flex items-center gap-1.5">
+              <span className="truncate font-semibold text-slate-900" title={r.name}>{r.name}</span>
+              {r.adminNote && (
+                <span title={`Admin note: ${r.adminNote}`} className="shrink-0 text-amber-600">
+                  <StickyNote size={15} aria-label="Has an admin note" />
+                </span>
+              )}
+            </span>
             {r.parent?.name && r.parent.name !== r.name && (
-              <span className="block truncate text-xs text-slate-400">{r.parent.name}</span>
+              <span className="block truncate text-[13px] text-slate-500">{r.parent.name}</span>
             )}
           </div>
         ),
@@ -307,8 +321,8 @@ export default function ParentRequestsPage() {
         key: "location",
         header: "Location",
         render: (r) => (
-          <span className="inline-flex max-w-40 items-center gap-1 text-slate-500" title={r.location}>
-            <MapPin size={13} className="shrink-0" />
+          <span className="inline-flex max-w-48 items-center gap-1 text-slate-700" title={r.location}>
+            <MapPin size={15} className="shrink-0 text-slate-400" />
             <span className="truncate">{(r.location || "").split(",")[0] || "—"}</span>
           </span>
         ),
@@ -318,25 +332,25 @@ export default function ParentRequestsPage() {
         header: "Duration",
         render: (r) => (
           <div>
-            <span className="block text-slate-600">{labelFor("duration", r.duration) || "—"}</span>
-            {r.platformFeePercent != null && <span className="block text-xs text-indigo-500">{r.platformFeePercent}% fee</span>}
+            <span className="block text-slate-800">{labelFor("duration", r.duration) || "—"}</span>
+            {r.platformFeePercent != null && <span className="block text-[13px] text-indigo-600">{r.platformFeePercent}% fee</span>}
           </div>
         ),
       },
       {
         key: "salary",
         header: "Salary",
-        render: (r) => <span className="text-slate-600">{r.salary ? `Rs. ${r.salary}` : "—"}</span>,
+        render: (r) => <span className="font-medium tabular-nums text-slate-800">{r.salary ? `Rs. ${r.salary}` : "—"}</span>,
       },
       {
         key: "teacher",
         header: "Teacher",
         render: (r) => {
           const t = teacherOf(r);
-          if (!t) return <span className="text-slate-300">—</span>;
-          const cls = t.state === "assigned" ? "text-emerald-700" : t.state === "review" ? "text-orange-600" : "text-purple-600";
+          if (!t) return <span className="text-slate-400">—</span>;
+          const cls = t.state === "assigned" ? "text-emerald-800" : t.state === "review" ? "text-orange-700" : "text-purple-700";
           return (
-            <span className={`block max-w-36 truncate font-medium ${cls}`} title={t.user.name}>
+            <span className={`block max-w-44 truncate font-medium ${cls}`} title={t.user.name}>
               {t.user.name}
             </span>
           );
@@ -351,7 +365,7 @@ export default function ParentRequestsPage() {
               key: "created",
               header: "Created",
               render: (r: ParentProfile) => (
-                <span className="text-xs text-slate-500">
+                <span className="text-sm text-slate-600">
                   {r.createdAt ? `${formatShortDate(r.createdAt)}, ${formatTime(r.createdAt)}` : "—"}
                 </span>
               ),
@@ -362,6 +376,7 @@ export default function ParentRequestsPage() {
         key: "actions",
         header: "",
         className: "text-right",
+        sticky: "right" as const,
         render: (r) => (
           <span onClick={(e) => e.stopPropagation()}>
             <ActionButton icon={Eye} label="View" onClick={() => openDetail(r)} color="blue" />
@@ -397,7 +412,7 @@ export default function ParentRequestsPage() {
         <CompactSearch value={search} onChange={setSearch} placeholder="Search name, phone, place, teacher…" />
       </Toolbar>
       {search.trim() && (
-        <p className="-mt-2 mb-3 text-xs text-slate-500">
+        <p className="-mt-2 mb-3 text-sm text-slate-600">
           {filtered.length} {filtered.length === 1 ? "match" : "matches"}
         </p>
       )}
@@ -425,12 +440,12 @@ export default function ParentRequestsPage() {
               countLabel={["request", "requests"]}
               stats={dayStats(block.items)}
             >
-              <DataTable compact columns={columns} data={block.items} onRowClick={openDetail} minWidth={980} />
+              <DataTable compact columns={columns} data={block.items} onRowClick={openDetail} minWidth={1040} maxHeight={BLOCK_MAX_HEIGHT} />
             </DayBlock>
           ))}
         </div>
       ) : (
-        <DataTable compact columns={columns} data={filtered} onRowClick={openDetail} minWidth={1080} />
+        <DataTable compact columns={columns} data={filtered} onRowClick={openDetail} minWidth={1160} maxHeight="fill" />
       )}
 
       {/* Views and dialogs — later ones stack on top of earlier ones */}

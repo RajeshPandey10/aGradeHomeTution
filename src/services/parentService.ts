@@ -48,6 +48,8 @@ export interface ParentProfile {
   medium?: string[];
   timeSlots?: { start: string; end: string }[];
   requirements?: string;
+  /** The admin's own note (requests entered in the panel); admins only, never sent to the apps. */
+  adminNote?: string;
   latitude?: number;
   longitude?: number;
   lockHistory?: {
@@ -265,6 +267,8 @@ export interface CreateParentRequestPayload {
   timeSlots: { start: string; end: string }[];
   salary: string;
   requirements?: string;
+  /** Required in the panel's New Request form; only admins ever see it. */
+  adminNote?: string;
 }
 
 export const parentService = {

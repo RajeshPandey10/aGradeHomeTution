@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   HandCoins,
+  Lock,
   LockKeyhole,
   MapPin,
   Pencil,
@@ -207,6 +208,15 @@ export function RequestDetailModal({
             )}
             {r.createdAt && <span className="text-xs text-slate-400">Created {formatShortDate(r.createdAt)}, {formatTime(r.createdAt)}</span>}
           </div>
+
+          {r.adminNote && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-800">
+                <Lock size={13} aria-hidden /> Admin note <span className="font-normal normal-case tracking-normal text-amber-700">· only admins see this</span>
+              </p>
+              <p className="mt-1 whitespace-pre-wrap text-[15px] text-slate-900">{r.adminNote}</p>
+            </div>
+          )}
 
           {r.revenue && (r.revenue.net !== 0 || r.revenue.refunded !== 0) && (
             <div className="grid grid-cols-3 gap-2 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3">

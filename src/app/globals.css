@@ -19,3 +19,34 @@ input::placeholder,
 textarea::placeholder {
   color: #94a3b8;
 }
+
+/*
+ * Scrollbars that stay visible (macOS hides them until you scroll), so a
+ * table that is wider or taller than the screen shows it can be scrolled.
+ */
+.scrollbar-visible::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+.scrollbar-visible::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+.scrollbar-visible::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+/* Chrome ignores the ::-webkit-scrollbar styles once these are set, so only
+   browsers without them (Firefox) get the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbar-visible {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+  }
+}

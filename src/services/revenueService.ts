@@ -144,6 +144,27 @@ export interface DailyReport {
   auto: boolean;
 }
 
+/** A report covering a period: everything up to `to`, or `from` to `to` (days inclusive). */
+export interface RangeReport {
+  _id: string;
+  scope: "upto" | "between";
+  /** null for "upto" (from the very first record). */
+  from: string | null;
+  to: string;
+  type: "prepayment" | "postpayment";
+  size: number;
+  count: number;
+  total: number;
+  generatedAt: string;
+  generatedBy?: { _id: string; name?: string } | null;
+}
+
+/** What "Generate now" makes: one day's reports, or one pair covering a period. */
+export type GenerateRequest =
+  | { mode: "day"; day: string }
+  | { mode: "upto"; to: string }
+  | { mode: "between"; from: string; to: string };
+
 export interface ReportSettings {
   autoEnabled: boolean;
   /** HH:mm, Nepal time. */
@@ -161,12 +182,12 @@ export const revenueService = {
     ),
 
   reports: () =>
-    handleRequest<{ reports: DailyReport[]; settings: ReportSettings; today: string }>(() =>
+    handleRequest<{ reports: DailyReport[]; ranges?: RangeReport[]; settings: ReportSettings; today: string }>(() =>
       api.get("/api/admin/reports"),
     ),
 
-  generateReports: (day?: string) =>
-    handleRequest<DailyReport[]>(() => api.post("/api/admin/reports/generate", day ? { day } : {})),
+  generateReports: (request: GenerateRequest) =>
+    handleRequest<(DailyReport | RangeReport)[]>(() => api.post("/api/admin/reports/generate", request)),
 
   saveReportSettings: (settings: Partial<Pick<ReportSettings, "autoEnabled" | "autoTime">>) =>
     handleRequest<ReportSettings>(() => api.put("/api/admin/reports/settings", settings)),
@@ -174,9 +195,10 @@ export const revenueService = {
   deleteReports: (range: { to: string; from?: string | null }) =>
     handleRequest<{ deleted: number }>(() => api.delete("/api/admin/reports", { data: range })),
 
+  /** Deletes one report, a day's or a period's. */
   deleteReport: (id: string) => handleRequest<{ deleted: number }>(() => api.delete(`/api/admin/reports/${id}`)),
 
-  /** The PDF as a blob (the file needs the admin's token, so it can't be a plain link). */
+  /** The PDF (day or period report) as a blob (the file needs the admin's token, so it can't be a plain link). */
   reportFile: async (id: string) => {
     const res = await api.get(`/api/admin/reports/${id}/file`, { responseType: "blob" });
     return res.data as Blob;

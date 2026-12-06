@@ -37,6 +37,8 @@ type EditForm = TuitionFieldValues & {
   /** "start-end" pairs separated by commas, as stored (e.g. "4:00 PM-5:00 PM"). */
   timeSlots: string;
   requirements: string;
+  /** Admin-only note (never shown in the apps). */
+  adminNote: string;
 };
 
 const formFromRequest = (r: ParentProfile): EditForm => ({
@@ -50,6 +52,7 @@ const formFromRequest = (r: ParentProfile): EditForm => ({
   salary: r.salary || "",
   timeSlots: r.timeSlots?.map((s) => `${s.start}-${s.end}`).join(", ") || "",
   requirements: r.requirements || "",
+  adminNote: r.adminNote || "",
 });
 
 const parseTimeSlots = (value: string) =>
@@ -120,6 +123,10 @@ export default function EditParentRequestModal({
   const handleSave = async () => {
     if (!request || !form) return;
     const found = validateTuition(form, form.students);
+    // A request entered in the panel keeps its note (it can be changed, not emptied)
+    if (request.adminNote?.trim() && !form.adminNote.trim()) {
+      found.adminNote = "Keep a note for the team (only admins see it)";
+    }
     setErrors(found);
     if (Object.keys(found).length > 0) {
       toast.error("Fill in the highlighted fields");
@@ -140,6 +147,7 @@ export default function EditParentRequestModal({
         salary: form.salary.trim(),
         timeSlots: parseTimeSlots(form.timeSlots),
         requirements: form.requirements.trim(),
+        adminNote: form.adminNote.trim(),
       });
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update parent request"));
@@ -265,6 +273,23 @@ export default function EditParentRequestModal({
               placeholder="Add any special learning requirements, preferences, or notes"
               value={form.requirements}
               onChange={(e) => update("requirements", e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Admin note"
+            error={errors.adminNote}
+            hint="Only admins see this. It is not shown to the parent or teachers, or anywhere in the app."
+          >
+            <textarea
+              className={`${inputClass(!!errors.adminNote)} ${errors.adminNote ? "" : "bg-amber-50/60"}`}
+              rows={3}
+              maxLength={2000}
+              placeholder="Notes for the team"
+              value={form.adminNote}
+              onChange={(e) => {
+                update("adminNote", e.target.value);
+                clearErrors(["adminNote"]);
+              }}
             />
           </Field>
 
