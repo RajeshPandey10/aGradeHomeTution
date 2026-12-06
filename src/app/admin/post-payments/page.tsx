@@ -514,7 +514,7 @@ export default function PostPaymentsPage() {
               e.stopPropagation();
               setTeacherUserId(pp.teacher._id);
             }}
-            className="flex max-w-44 cursor-pointer items-center gap-2 text-left"
+            className="flex max-w-52 cursor-pointer items-center gap-2 text-left"
             title={`${teacherName(pp)}${pp.teacher.phoneNumber || pp.teacherProfile?.phone ? ` · ${pp.teacher.phoneNumber || pp.teacherProfile?.phone}` : ""} — view their post-payment history`}
           >
             <TeacherAvatar name={teacherName(pp)} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={26} />
@@ -528,7 +528,7 @@ export default function PostPaymentsPage() {
         render: (pp) => {
           const t = pp.tuitionRequest || pp.tuitionSnapshot;
           return (
-            <span className="block max-w-40 truncate text-slate-800" title={[t?.name, t?.location].filter(Boolean).join(" — ")}>
+            <span className="block max-w-52 truncate text-slate-800" title={[t?.name, t?.location].filter(Boolean).join(" — ")}>
               {t?.name || "—"}
               <span className="text-slate-400"> · {t?.location?.split(",")[0] || "—"}</span>
             </span>

@@ -471,7 +471,7 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-180">
+          <table className="table-text w-full min-w-180">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/60">
                 {[
@@ -484,7 +484,7 @@ export default function AdminDashboard() {
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500"
+                    className="px-5 py-4.5 text-left text-[13px] font-semibold uppercase tracking-wider text-slate-500"
                   >
                     {heading}
                   </th>
@@ -497,7 +497,7 @@ export default function AdminDashboard() {
                   day.parentRequests + day.teacherRequests + day.payments;
                 return (
                   <tr key={day.date} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3.5 text-sm font-medium text-slate-900">
+                    <td className="px-5 py-5.5 text-lg font-medium text-slate-900">
                       {new Date(`${day.date}T00:00:00`).toLocaleDateString(
                         "en-US",
                         {
@@ -508,19 +508,19 @@ export default function AdminDashboard() {
                         },
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-rose-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-rose-600 font-medium">
                       {day.parentRequests}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-amber-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-amber-600 font-medium">
                       {day.teacherRequests}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-blue-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-blue-600 font-medium">
                       {day.payments}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-emerald-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-emerald-600 font-medium">
                       Rs. {day.revenue.toLocaleString()}
                     </td>
-                    <td className="px-5 py-3.5 text-sm font-semibold text-slate-900">
+                    <td className="px-5 py-5.5 text-lg font-semibold text-slate-900">
                       {totalActivity}
                     </td>
                   </tr>

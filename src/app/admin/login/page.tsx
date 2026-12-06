@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/axios";
-import { LogIn, Eye, EyeOff } from "lucide-react";
+import { LogIn, Eye, EyeOff, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 
@@ -12,18 +12,24 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Shown inside the card as well as in a toast, so a wrong email or password
+  // can't go unnoticed.
+  const [error, setError] = useState("");
   const router = useRouter();
   const toast = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError("");
     try {
       await api.post("/api/admin/login", { email, password });
       toast.success("OTP sent to your email");
       router.push(`/admin/verify-otp?email=${encodeURIComponent(email)}`);
     } catch (err) {
-      toast.error(getErrorMessage(err, "Login failed"));
+      const message = getErrorMessage(err, "Login failed");
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -47,10 +53,15 @@ export default function AdminLoginPage() {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError("");
+                }}
                 placeholder="admin@example.com"
+                autoComplete="username"
                 required
-                className="w-full px-4 py-2.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors text-slate-900 bg-white"
+                aria-invalid={!!error}
+                className="w-full px-4 py-2.5 border border-slate-300 aria-invalid:border-red-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors text-slate-900 bg-white"
               />
             </div>
 
@@ -60,10 +71,15 @@ export default function AdminLoginPage() {
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setError("");
+                  }}
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                   required
-                  className="w-full px-4 py-2.5 pr-10 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors text-slate-900 bg-white"
+                  aria-invalid={!!error}
+                  className="w-full px-4 py-2.5 pr-10 border border-slate-300 aria-invalid:border-red-400 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors text-slate-900 bg-white"
                 />
                 <button
                   type="button"
@@ -74,6 +90,16 @@ export default function AdminLoginPage() {
                 </button>
               </div>
             </div>
+
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700"
+              >
+                <AlertCircle size={18} className="mt-px shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
 
             <button
               type="submit"

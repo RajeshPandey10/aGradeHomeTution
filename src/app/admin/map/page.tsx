@@ -95,9 +95,11 @@ export default function MapPage() {
 
   return (
     <div className="-m-4 flex h-[calc(100dvh-4rem)] flex-col sm:-m-6">
+      {/* `isolate` keeps Leaflet's high z-index panes (and the overlay
+          below) inside the map, so the sidebar opens over it */}
       <div
         ref={frameRef}
-        className="relative min-h-0 flex-1 bg-slate-100"
+        className="relative isolate min-h-0 flex-1 bg-slate-100"
       >
         {loading ? (
           <Loading />

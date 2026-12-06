@@ -50,3 +50,25 @@ textarea::placeholder {
     scrollbar-color: #94a3b8 #f1f5f9;
   }
 }
+
+/*
+ * Tables read larger: cell text is 18px (set on the cells), and every
+ * smaller size used inside a table (headers, sub-lines, badges) is raised to
+ * match, keeping the same order of sizes.
+ * Put `table-text` on the <table>. Kept in the utilities layer so the
+ * two-class selectors win over the plain size classes.
+ */
+@layer utilities {
+  .table-text .text-\[11px\] {
+    font-size: 13px;
+  }
+  .table-text .text-xs {
+    font-size: 14px;
+  }
+  .table-text .text-\[13px\] {
+    font-size: 15px;
+  }
+  .table-text .text-sm {
+    font-size: 16px;
+  }
+}

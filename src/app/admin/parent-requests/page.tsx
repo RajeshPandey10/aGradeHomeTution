@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eye, MapPin, Plus, StickyNote } from "lucide-react";
+import { MapPin, Plus, StickyNote } from "lucide-react";
 import CreateParentRequestModal from "@/components/admin/CreateParentRequestModal";
 import EditParentRequestModal from "@/components/admin/EditParentRequestModal";
 import { PageHeader, DataTable, type Column } from "@/components/admin/DataTable";
 import { DayBlock, groupByDay, type DayStat } from "@/components/admin/DayBlocks";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
-import { ActionButton, ActionButtonSolid, EmptyState, Loading, StatusBadge } from "@/components/admin/UI";
+import { ActionButtonSolid, EmptyState, Loading, StatusBadge } from "@/components/admin/UI";
 import { CompactSearch, FilterPills, Toolbar, ToolbarSpacer, ViewToggle } from "@/components/admin/Toolbar";
 import { PostPayFormModal } from "@/components/admin/post-payments/PostPayFormModal";
 import { LockHistoryModal } from "@/components/admin/parent-requests/LockHistoryModal";
@@ -302,7 +302,7 @@ export default function ParentRequestsPage() {
         header: "Name",
         sticky: "left",
         render: (r) => (
-          <div className="max-w-52">
+          <div className="max-w-60">
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-slate-900" title={r.name}>{r.name}</span>
               {r.adminNote && (
@@ -321,7 +321,7 @@ export default function ParentRequestsPage() {
         key: "location",
         header: "Location",
         render: (r) => (
-          <span className="inline-flex max-w-48 items-center gap-1 text-slate-700" title={r.location}>
+          <span className="inline-flex max-w-56 items-center gap-1 text-slate-700" title={r.location}>
             <MapPin size={15} className="shrink-0 text-slate-400" />
             <span className="truncate">{(r.location || "").split(",")[0] || "—"}</span>
           </span>
@@ -350,7 +350,7 @@ export default function ParentRequestsPage() {
           if (!t) return <span className="text-slate-400">—</span>;
           const cls = t.state === "assigned" ? "text-emerald-800" : t.state === "review" ? "text-orange-700" : "text-purple-700";
           return (
-            <span className={`block max-w-44 truncate font-medium ${cls}`} title={t.user.name}>
+            <span className={`block max-w-52 truncate font-medium ${cls}`} title={t.user.name}>
               {t.user.name}
             </span>
           );
@@ -372,19 +372,8 @@ export default function ParentRequestsPage() {
             },
           ]
         : []),
-      {
-        key: "actions",
-        header: "",
-        className: "text-right",
-        sticky: "right" as const,
-        render: (r) => (
-          <span onClick={(e) => e.stopPropagation()}>
-            <ActionButton icon={Eye} label="View" onClick={() => openDetail(r)} color="blue" />
-          </span>
-        ),
-      },
     ],
-    [grouped, openDetail, today],
+    [grouped, today],
   );
 
   const pills = [
@@ -440,12 +429,12 @@ export default function ParentRequestsPage() {
               countLabel={["request", "requests"]}
               stats={dayStats(block.items)}
             >
-              <DataTable compact columns={columns} data={block.items} onRowClick={openDetail} minWidth={1040} maxHeight={BLOCK_MAX_HEIGHT} />
+              <DataTable compact columns={columns} data={block.items} onRowClick={openDetail} minWidth={940} maxHeight={BLOCK_MAX_HEIGHT} />
             </DayBlock>
           ))}
         </div>
       ) : (
-        <DataTable compact columns={columns} data={filtered} onRowClick={openDetail} minWidth={1160} maxHeight="fill" />
+        <DataTable compact columns={columns} data={filtered} onRowClick={openDetail} minWidth={1060} maxHeight="fill" />
       )}
 
       {/* Views and dialogs — later ones stack on top of earlier ones */}

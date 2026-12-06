@@ -291,28 +291,28 @@ export default function RevenuePage() {
           >
             {showTable ? (
               <div className="max-h-96 overflow-auto rounded-lg border border-slate-200">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead className="sticky top-0 bg-slate-50 text-left text-xs text-slate-500">
+                <table className="table-text w-full min-w-[640px] text-lg">
+                  <thead className="sticky top-0 bg-slate-50 text-left text-[13px] text-slate-500">
                     <tr>
-                      <th className="px-3 py-2 font-medium">Period</th>
+                      <th className="px-3 py-3 font-medium">Period</th>
                       {SERIES.map((s) => (
-                        <th key={s.key} className="px-3 py-2 text-right font-medium">{s.label}</th>
+                        <th key={s.key} className="px-3 py-3 text-right font-medium">{s.label}</th>
                       ))}
-                      <th className="px-3 py-2 text-right font-medium">Refunds</th>
-                      <th className="px-3 py-2 text-right font-medium">Net</th>
-                      <th className="px-3 py-2 text-right font-medium">Deals</th>
+                      <th className="px-3 py-3 text-right font-medium">Refunds</th>
+                      <th className="px-3 py-3 text-right font-medium">Net</th>
+                      <th className="px-3 py-3 text-right font-medium">Deals</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 tabular-nums">
                     {data.series.map((p) => (
                       <tr key={p.key}>
-                        <td className="px-3 py-1.5 text-slate-700">{periodLabel(p.key, data.range.granularity)}</td>
+                        <td className="px-3 py-4 text-slate-700">{periodLabel(p.key, data.range.granularity)}</td>
                         {SERIES.map((s) => (
-                          <td key={s.key} className="px-3 py-1.5 text-right text-slate-700">{formatRs(p[s.key as "prepaid"])}</td>
+                          <td key={s.key} className="px-3 py-4 text-right text-slate-700">{formatRs(p[s.key as "prepaid"])}</td>
                         ))}
-                        <td className="px-3 py-1.5 text-right text-slate-700">{p.refunds ? `− ${formatRs(p.refunds)}` : formatRs(0)}</td>
-                        <td className="px-3 py-1.5 text-right font-semibold text-slate-900">{formatRs(p.net)}</td>
-                        <td className="px-3 py-1.5 text-right text-slate-700">{p.deals}</td>
+                        <td className="px-3 py-4 text-right text-slate-700">{p.refunds ? `− ${formatRs(p.refunds)}` : formatRs(0)}</td>
+                        <td className="px-3 py-4 text-right font-semibold text-slate-900">{formatRs(p.net)}</td>
+                        <td className="px-3 py-4 text-right text-slate-700">{p.deals}</td>
                       </tr>
                     ))}
                   </tbody>

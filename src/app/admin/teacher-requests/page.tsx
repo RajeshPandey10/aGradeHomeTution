@@ -617,7 +617,7 @@ export default function TeacherRequestsPage() {
               key: "qualification",
               header: "Qualification",
               render: (r) => (
-                <span className="text-slate-500 max-w-55 inline-block truncate">
+                <span className="text-slate-500 max-w-64 inline-block truncate">
                   {r.academicQualification || "—"}
                 </span>
               ),
@@ -630,7 +630,7 @@ export default function TeacherRequestsPage() {
                   <StatusBadge status={r.status} kind="teacherStatus" />
                   {r.status === "rejected" && r.rejectionReason && (
                     <p
-                      className="text-red-500 text-xs mt-0.5 max-w-40 truncate"
+                      className="text-red-500 text-xs mt-0.5 max-w-48 truncate"
                       title={r.rejectionReason}
                     >
                       {r.rejectionReason}

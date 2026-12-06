@@ -91,8 +91,8 @@ export function DataTable<T extends { _id: string }>({
 
   const capped = maxHeight === "fill" ? (fill.height != null ? `${fill.height}px` : undefined) : maxHeight;
 
-  const cellPad = compact ? "px-3.5 py-2.5" : "px-5 py-3.5";
-  const headPad = compact ? "px-3.5 py-3" : "px-5 py-3.5";
+  const cellPad = compact ? "px-3.5 py-5" : "px-5 py-5.5";
+  const headPad = compact ? "px-3.5 py-4" : "px-5 py-4.5";
 
   return (
     <div
@@ -102,7 +102,7 @@ export function DataTable<T extends { _id: string }>({
       className="scrollbar-visible isolate overflow-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white"
       style={capped ? { maxHeight: capped } : undefined}
     >
-      <table className="w-full border-separate border-spacing-0" style={{ minWidth }}>
+      <table className="table-text w-full border-separate border-spacing-0" style={{ minWidth }}>
         <thead>
           <tr className="bg-slate-100">
             {columns.map((col) => (
@@ -126,7 +126,7 @@ export function DataTable<T extends { _id: string }>({
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`${cellPad} border-b border-slate-100 text-[15px] text-slate-800 ${compact ? "whitespace-nowrap" : ""} ${col.sticky ? `sticky ${STICKY_EDGE[col.sticky]} z-10 bg-inherit` : ""} ${col.className || ""}`}
+                  className={`${cellPad} border-b border-slate-100 text-lg text-slate-800 ${compact ? "whitespace-nowrap" : ""} ${col.sticky ? `sticky ${STICKY_EDGE[col.sticky]} z-10 bg-inherit` : ""} ${col.className || ""}`}
                 >
                   {col.render(item)}
                 </td>

@@ -397,7 +397,7 @@ export default function OnlineVerificationsPage() {
               header: "Classes",
               render: (p) => (
                 <span
-                  className="text-slate-500 max-w-60 inline-block truncate"
+                  className="text-slate-500 max-w-72 inline-block truncate"
                   title={(p.onlineTeaching?.classLevels || []).map((key) => labelFor("onlineClassLevel", key)).join(", ")}
                 >
                   {(p.onlineTeaching?.classLevels || []).map((key) => labelFor("onlineClassLevel", key)).join(", ") || "—"}
@@ -422,7 +422,7 @@ export default function OnlineVerificationsPage() {
                 <div>
                   <StatusBadge status={p.onlineTeaching?.status || "not_submitted"} kind="onlineTeachingStatus" />
                   {p.onlineTeaching?.status === "rejected" && p.onlineTeaching.rejectionReason && (
-                    <p className="text-red-500 text-xs mt-0.5 max-w-40 truncate" title={p.onlineTeaching.rejectionReason}>
+                    <p className="text-red-500 text-xs mt-0.5 max-w-48 truncate" title={p.onlineTeaching.rejectionReason}>
                       {p.onlineTeaching.rejectionReason}
                     </p>
                   )}

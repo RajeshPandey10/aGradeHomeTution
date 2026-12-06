@@ -684,7 +684,7 @@ export default function RefundsPage() {
                 <span className="font-semibold tabular-nums text-slate-900">{formatRs(paidFor(r))}</span>
               )},
               { key: "reason", header: "Reason", render: (r) => (
-                <span className="text-slate-600 text-xs max-w-65 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
+                <span className="text-slate-600 text-xs max-w-80 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
               )},
               { key: "requestedAt", header: "Requested At", render: (r) => (
                 <span className="inline-flex items-center gap-1 text-slate-500 text-xs"><Calendar size={12} />{r.refund?.requestedAt ? new Date(r.refund.requestedAt).toLocaleDateString() : "—"}</span>
@@ -711,39 +711,39 @@ export default function RefundsPage() {
           />
         ) : (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full">
+            <table className="table-text w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/50">
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Refunded</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolution</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Approved At</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Refunded</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Resolution</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Approved At</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredApproved.map((log) => (
                   <tr key={log._id} className="hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5 text-sm">
+                    <td className="px-5 py-5.5 text-lg">
                       <span className="font-medium text-slate-900">{log.details?.tuition?.name || "—"}</span>
                       {log.details?.tuition?.location && <p className="text-slate-400 text-xs flex items-center gap-1"><MapPin size={11} />{log.details.tuition.location.split(",")[0]}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600">{log.details?.teacher?.name || "—"}</td>
-                    <td className="px-5 py-3.5 text-sm font-semibold tabular-nums text-red-700">{logAmount(log) !== null ? `− ${formatRs(logAmount(log))}` : "—"}</td>
-                    <td className="px-5 py-3.5 text-xs">
+                    <td className="px-5 py-5.5 text-lg text-slate-600">{log.details?.teacher?.name || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg font-semibold tabular-nums text-red-700">{logAmount(log) !== null ? `− ${formatRs(logAmount(log))}` : "—"}</td>
+                    <td className="px-5 py-5.5 text-sm">
                       <span className={`inline-flex px-2 py-0.5 rounded-full font-medium ${log.details?.resolution === "delete" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
                         {log.details?.resolution === "delete" ? "Deleted" : "Vacant"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.adminReason || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm text-slate-500">
                       <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleDateString()}</span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />
                     </td>
                   </tr>
@@ -763,39 +763,39 @@ export default function RefundsPage() {
           />
         ) : (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full">
+            <table className="table-text w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/50">
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Listing</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Rejected At</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Listing</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Rejected At</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredRejected.map((log) => (
                   <tr key={log._id} className="hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5 text-sm">
+                    <td className="px-5 py-5.5 text-lg">
                       <span className="font-medium text-slate-900">{log.details?.tuition?.name || "—"}</span>
                       {log.details?.tuition?.location && <p className="text-slate-400 text-xs flex items-center gap-1"><MapPin size={11} />{log.details.tuition.location.split(",")[0]}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600">{log.details?.teacher?.name || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs">
+                    <td className="px-5 py-5.5 text-lg text-slate-600">{log.details?.teacher?.name || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm">
                       <span className={`inline-flex px-2 py-0.5 rounded-full font-medium ${
                         log.details?.resolution === "delete" ? "bg-red-100 text-red-700" : log.details?.resolution === "vacant" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"
                       }`}>
                         {log.details?.resolution === "delete" ? "Deleted" : log.details?.resolution === "vacant" ? "Vacant" : "Kept As Is"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.adminReason || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm text-slate-500">
                       <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleString()}</span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />
                     </td>
                   </tr>

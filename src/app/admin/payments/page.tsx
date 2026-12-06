@@ -204,7 +204,7 @@ export default function PaymentsPage() {
         key: "tuition",
         header: "Tuition",
         render: (r) => (
-          <span className="block max-w-48 truncate" title={[tuitionName(r), tuitionPlace(r)].filter(Boolean).join(" — ")}>
+          <span className="block max-w-56 truncate" title={[tuitionName(r), tuitionPlace(r)].filter(Boolean).join(" — ")}>
             <span className="font-medium text-slate-900">{tuitionName(r) || "—"}</span>
             <span className="text-slate-400"> · {(tuitionPlace(r) || "—").split(",")[0]}</span>
           </span>
@@ -213,7 +213,7 @@ export default function PaymentsPage() {
       {
         key: "teacher",
         header: "Teacher",
-        render: (r) => <span className="block max-w-36 truncate text-slate-800">{teacherName(r) || "—"}</span>,
+        render: (r) => <span className="block max-w-44 truncate text-slate-800">{teacherName(r) || "—"}</span>,
       },
       { key: "phone", header: "Phone", render: (r) => <span className="text-slate-500">{teacherPhone(r) || "—"}</span> },
       {

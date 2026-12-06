@@ -146,40 +146,40 @@ export function NotificationLogsModal({
               <p className="text-slate-500">Nothing sent for this request yet.</p>
             ) : (
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[760px]">
+                <table className="table-text w-full min-w-[760px] text-lg">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-[11px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-2">When</th>
-                      <th className="px-3 py-2">Notification</th>
-                      <th className="px-3 py-2 text-right">Recipients</th>
-                      <th className="px-3 py-2 text-right">No device</th>
-                      <th className="px-3 py-2 text-right">Devices</th>
-                      <th className="px-3 py-2 text-right">Delivered</th>
-                      <th className="px-3 py-2 text-right">Failed</th>
-                      <th className="px-3 py-2">Why it failed</th>
+                    <tr className="border-b border-slate-200 bg-slate-50/60 text-left text-[13px] uppercase tracking-wider text-slate-500">
+                      <th className="px-3 py-3">When</th>
+                      <th className="px-3 py-3">Notification</th>
+                      <th className="px-3 py-3 text-right">Recipients</th>
+                      <th className="px-3 py-3 text-right">No device</th>
+                      <th className="px-3 py-3 text-right">Devices</th>
+                      <th className="px-3 py-3 text-right">Delivered</th>
+                      <th className="px-3 py-3 text-right">Failed</th>
+                      <th className="px-3 py-3">Why it failed</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.dispatches.map((d) => (
                       <tr key={d._id} className="align-top">
-                        <td className="whitespace-nowrap px-3 py-2 text-slate-600">
+                        <td className="whitespace-nowrap px-3 py-4 text-slate-600">
                           {formatShortDate(d.at)}, {formatTime(d.at)}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-4">
                           <p className="font-medium text-slate-900">{d.label}</p>
                           <p className="max-w-72 truncate text-xs text-slate-500" title={d.body || ""}>
                             {d.title}
                             {d.body ? ` — ${d.body}` : ""}
                           </p>
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{d.recipients}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-slate-500">{d.recipientsWithoutDevice}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">{d.devices}</td>
-                        <td className="px-3 py-2 text-right font-medium tabular-nums text-emerald-700">{d.delivered}</td>
-                        <td className={`px-3 py-2 text-right font-medium tabular-nums ${d.failed ? "text-red-700" : "text-slate-400"}`}>
+                        <td className="px-3 py-4 text-right tabular-nums">{d.recipients}</td>
+                        <td className="px-3 py-4 text-right tabular-nums text-slate-500">{d.recipientsWithoutDevice}</td>
+                        <td className="px-3 py-4 text-right tabular-nums">{d.devices}</td>
+                        <td className="px-3 py-4 text-right font-medium tabular-nums text-emerald-700">{d.delivered}</td>
+                        <td className={`px-3 py-4 text-right font-medium tabular-nums ${d.failed ? "text-red-700" : "text-slate-400"}`}>
                           {d.failed}
                         </td>
-                        <td className="px-3 py-2 text-xs text-slate-600">
+                        <td className="px-3 py-4 text-xs text-slate-600">
                           {d.error && <p className="text-red-600">{d.error}</p>}
                           {d.errorCodes.map((e) => (
                             <p key={e.code}>
@@ -257,26 +257,26 @@ export function NotificationLogsModal({
               <p className="text-slate-500">No failed devices.</p>
             ) : (
               <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200">
-                <table className="w-full">
+                <table className="table-text w-full text-lg">
                   <thead className="sticky top-0 bg-slate-50">
-                    <tr className="text-left text-[11px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-2">Person</th>
-                      <th className="px-3 py-2">Role</th>
-                      <th className="px-3 py-2">Notification</th>
-                      <th className="px-3 py-2">Reason</th>
-                      <th className="px-3 py-2">When</th>
+                    <tr className="text-left text-[13px] uppercase tracking-wider text-slate-500">
+                      <th className="px-3 py-3">Person</th>
+                      <th className="px-3 py-3">Role</th>
+                      <th className="px-3 py-3">Notification</th>
+                      <th className="px-3 py-3">Reason</th>
+                      <th className="px-3 py-3">When</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {data.failedDevices.map((f, i) => (
                       <tr key={i}>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-4">
                           <p className="font-medium text-slate-900">{f.user?.name || "Unknown"}</p>
                           <p className="text-xs text-slate-500">{f.user?.phoneNumber || f.user?.email || ""}</p>
                         </td>
-                        <td className="px-3 py-2 capitalize text-slate-600">{f.role || f.user?.role || "—"}</td>
-                        <td className="px-3 py-2 text-slate-600">{f.notification || "—"}</td>
-                        <td className="px-3 py-2">
+                        <td className="px-3 py-4 capitalize text-slate-600">{f.role || f.user?.role || "—"}</td>
+                        <td className="px-3 py-4 text-slate-600">{f.notification || "—"}</td>
+                        <td className="px-3 py-4">
                           <span className="text-slate-700">{errorText(f.code)}</span>
                           {f.removed && (
                             <span className="ml-1.5">
@@ -284,7 +284,7 @@ export function NotificationLogsModal({
                             </span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-xs text-slate-500">
+                        <td className="whitespace-nowrap px-3 py-4 text-xs text-slate-500">
                           {formatShortDate(f.at)}, {formatTime(f.at)}
                         </td>
                       </tr>

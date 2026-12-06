@@ -31,7 +31,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   accessToken: null,
   isAuthenticated: false,
   isLoading: true,
-  sidebarOpen: true,
+  // The phone drawer starts closed (on desktop the bar opens on hover)
+  sidebarOpen: false,
 
   // Stores a session the server has already issued (e.g. after OTP verify).
   setSession: (user, { accessToken, refreshToken }) => {
