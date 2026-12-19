@@ -26,6 +26,8 @@ export const populatedUser = (ref?: UserRef) =>
 
 export interface ParentProfile {
   _id: string;
+  /** Vacancy number, shown as "#AHT-12" (lib/vacancy.ts) */
+  vacancyNo?: number | null;
   name?: string;
   phone?: string;
   address?: string;
@@ -339,9 +341,6 @@ export const parentService = {
   /** Decline a teacher's paid booking: the request goes back to vacant. `note` is internal only. */
   declineBooking: (id: string, note?: string) =>
     handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/decline-booking`, { note })),
-
-  resendInvoice: (id: string) =>
-    handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/resend-invoice`)),
 
   refund: (id: string, reason: string) =>
     handleRequest<ParentProfile>(() => api.post(`/api/requests/${id}/refund`, { reason })),

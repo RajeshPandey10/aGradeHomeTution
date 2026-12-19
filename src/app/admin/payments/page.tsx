@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, Eye, FileText, ExternalLink, Mail, QrCode, RotateCcw, Smartphone } from "lucide-react";
+import { CalendarDays, Eye, FileText, ExternalLink, QrCode, RotateCcw, Smartphone } from "lucide-react";
 import { DataTable, PageHeader, type Column } from "@/components/admin/DataTable";
 import { DayBlock, groupByDay, type DayStat } from "@/components/admin/DayBlocks";
 import { Modal } from "@/components/admin/Modal";
@@ -271,18 +271,6 @@ export default function PaymentsPage() {
     }
   };
 
-  const resendInvoice = async (requestId: string) => {
-    setBusy(true);
-    try {
-      await parentService.resendInvoice(requestId);
-      toast.success("Invoice email resent to teacher and parent");
-    } catch (err) {
-      toast.error(getErrorMessage(err, "Failed to resend invoice"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const sel = selected;
   const pay = sel?.rowKind === "payment" ? sel : null;
 
@@ -450,16 +438,6 @@ export default function PaymentsPage() {
                 </Link>
               ) : (
                 <>
-                  {pay?.kind === "prepaid" && pay.stillAssigned && pay.requestId && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => resendInvoice(pay.requestId!)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                    >
-                      <Mail size={15} /> Resend invoice
-                    </button>
-                  )}
                   {pay && pay.stillAssigned && pay.status === "paid" && pay.requestId && (
                     <button
                       type="button"

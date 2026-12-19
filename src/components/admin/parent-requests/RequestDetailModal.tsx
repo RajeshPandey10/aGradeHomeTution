@@ -38,6 +38,7 @@ import { formatRs } from "@/lib/money";
 import { formatShortDate, formatTime } from "@/lib/nepalTime";
 import { parentService, populatedUser, type ParentProfile } from "@/services/parentService";
 import { PaymentStatusBadge, TypeBadge, hasPendingRefund, paymentStatusOf, typeOf } from "./requestBits";
+import { formatVacancyId } from "@/lib/vacancy";
 import {
   NotifyTeachersDialog,
   StopNotifyDialog,
@@ -215,7 +216,7 @@ export function RequestDetailModal({
 
   return (
     <>
-      <Modal open onClose={onClose} title="Request Details" size="xl">
+      <Modal open onClose={onClose} title={r.vacancyNo ? `Request ${formatVacancyId(r.vacancyNo)}` : "Request Details"} size="xl">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
           {/* Actions first on small screens, on the right on large ones */}
           <aside className="lg:order-2">
@@ -353,6 +354,7 @@ export function RequestDetailModal({
 
             <SectionHeader title="Tuition Details" />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <DetailRow label="Vacancy ID" value={formatVacancyId(r.vacancyNo) || undefined} />
               <DetailRow label="Name" value={r.name} icon={User} />
               <DetailRow label="Phone" value={r.phone} />
               <DetailRow label="Location" value={r.location} icon={MapPin} />

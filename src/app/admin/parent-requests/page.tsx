@@ -35,6 +35,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { formatRsCompact } from "@/lib/money";
 import { formatShortDate, formatTime, useToday } from "@/lib/nepalTime";
 import { matchesSearch } from "@/lib/search";
+import { formatVacancyId, parseVacancyNo } from "@/lib/vacancy";
 import { useRealtimeRefresh } from "@/lib/socket";
 import { parentService, populatedUser, type ParentProfile } from "@/services/parentService";
 
@@ -234,9 +235,14 @@ export default function ParentRequestsPage() {
   }, [requests]);
 
   const filtered = useMemo(() => {
+    // A vacancy number ("AHT-12", "#12") finds exactly that request, whatever
+    // the status filter ("AHT-1" must not also list AHT-10 … AHT-19).
+    const vacancyNo = parseVacancyNo(search);
+    if (vacancyNo !== null) return requests.filter((r) => r.vacancyNo === vacancyNo);
     const byStatus = statusFilter ? requests.filter((r) => r.status === statusFilter) : requests;
     return byStatus.filter((r) =>
       matchesSearch(search, [
+        formatVacancyId(r.vacancyNo),
         r.name,
         r.phone,
         r.location,
@@ -303,6 +309,9 @@ export default function ParentRequestsPage() {
         sticky: "left",
         render: (r) => (
           <div className="max-w-60">
+            {r.vacancyNo ? (
+              <span className="block font-mono text-[12px] font-medium leading-tight text-blue-700">{formatVacancyId(r.vacancyNo)}</span>
+            ) : null}
             <span className="flex items-center gap-1.5">
               <span className="truncate font-semibold text-slate-900" title={r.name}>{r.name}</span>
               {r.adminNote && (
@@ -398,7 +407,7 @@ export default function ParentRequestsPage() {
         <FilterPills label="Request status" options={pills} value={statusFilter} onChange={setStatusFilter} />
         <ToolbarSpacer />
         <ViewToggle grouped={grouped} onChange={changeView} />
-        <CompactSearch value={search} onChange={setSearch} placeholder="Search name, phone, place, teacher…" />
+        <CompactSearch value={search} onChange={setSearch} placeholder="Search AHT-12, name, phone, place, teacher…" />
       </Toolbar>
       {search.trim() && (
         <p className="-mt-2 mb-3 text-sm text-slate-600">
