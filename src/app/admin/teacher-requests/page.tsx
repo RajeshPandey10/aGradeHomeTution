@@ -23,17 +23,46 @@ import {
   Loading,
   EmptyState,
   StatusBadge,
+  TeacherAvatar,
 } from "@/components/admin/UI";
 import { Modal } from "@/components/admin/Modal";
 import PdfViewer from "@/components/admin/pdf-viewer";
+import { SearchInput } from "@/components/admin/SearchInput";
+import { getErrorMessage } from "@/lib/errors";
+import { labelFor, optionsFor, type TeacherStatus } from "@/lib/enums";
 
-const STATUS_TABS = [
-  { label: "All", value: "" },
-  { label: "In Review", value: "in_review" },
-  { label: "Verified", value: "verified" },
-  { label: "Rejected", value: "rejected" },
-  { label: "Unverified", value: "unverified" },
+const STATUS_TABS = [{ label: "All", value: "" } as const, ...optionsFor("teacherStatus")];
+
+const OTHER = "__other__";
+
+/** Rejection reasons an admin picks from (the text stays editable). */
+const REJECTION_REASONS = [
+  "Invalid CV",
+  "Invalid ID",
+  "Invalid ID and CV",
+  "Qualification insufficient",
+  "Experience insufficient",
+  "Unclear profile photo",
 ] as const;
+
+/** Remarks shown to the teacher (the text stays editable). */
+const REJECTION_REMARKS = [
+  "Please upload a valid CV.",
+  "Please upload a valid identification document such as Citizenship, NID, PAN, Driving license or any other identification document.",
+  "Additional relevant teaching experience is required.",
+  "Please upload a clear profile photo.",
+  "Qualification does not meet the platform's requirements.",
+] as const;
+
+/** The remark that usually goes with a reason, filled in until the admin edits it. */
+const REMARK_FOR_REASON: Record<string, string> = {
+  "Invalid CV": REJECTION_REMARKS[0],
+  "Invalid ID": REJECTION_REMARKS[1],
+  "Invalid ID and CV": `${REJECTION_REMARKS[0]} ${REJECTION_REMARKS[1]}`,
+  "Qualification insufficient": REJECTION_REMARKS[4],
+  "Experience insufficient": REJECTION_REMARKS[2],
+  "Unclear profile photo": REJECTION_REMARKS[3],
+};
 
 export default function TeacherRequestsPage() {
   const [requests, setRequests] = useState<TeacherProfile[]>([]);
@@ -42,9 +71,13 @@ export default function TeacherRequestsPage() {
   const [rejectTarget, setRejectTarget] = useState<TeacherProfile | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionRemarks, setRejectionRemarks] = useState("");
+  const [reasonChoice, setReasonChoice] = useState("");
+  const [remarkChoice, setRemarkChoice] = useState("");
+  // The remark text was filled in from the reason (so a new reason may replace it)
+  const [remarkAuto, setRemarkAuto] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<TeacherStatus | "">("");
   const [search, setSearch] = useState("");
   const toast = useToast();
 
@@ -55,8 +88,8 @@ export default function TeacherRequestsPage() {
         search.trim() || undefined,
       );
       setRequests(res.data);
-    } catch {
-      toast.error("Failed to load teacher requests");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load teacher requests"));
     } finally {
       setLoading(false);
     }
@@ -69,10 +102,14 @@ export default function TeacherRequestsPage() {
   useEffect(() => {
     setLoading(true);
   }, [statusFilter]);
-  useRealtimeRefresh(fetchData, ["teacher-profile:status-updated"]);
+  useRealtimeRefresh(fetchData, [
+    "teacher-profile:status-updated",
+    "teacher-profile:created",
+    "teacher-profile:updated",
+  ]);
 
   const handleApprove = useCallback(
-    async (profileId: string, status = "verified") => {
+    async (profileId: string, status: TeacherStatus = "verified") => {
       setProcessing(profileId);
       try {
         await teacherService.approve(profileId, status);
@@ -83,8 +120,8 @@ export default function TeacherRequestsPage() {
         );
         setSelected(null);
         fetchData();
-      } catch {
-        toast.error("Failed to update teacher status");
+      } catch (err) {
+        toast.error(getErrorMessage(err, "Failed to update teacher status"));
       } finally {
         setProcessing(null);
       }
@@ -112,8 +149,8 @@ export default function TeacherRequestsPage() {
       setRejectionRemarks("");
       setSelected(null);
       fetchData();
-    } catch {
-      toast.error("Failed to reject teacher");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to reject teacher"));
     } finally {
       setProcessing(null);
     }
@@ -123,6 +160,25 @@ export default function TeacherRequestsPage() {
     setRejectTarget(profile);
     setRejectionReason("");
     setRejectionRemarks("");
+    setReasonChoice("");
+    setRemarkChoice("");
+    setRemarkAuto(true);
+  };
+
+  const chooseReason = (choice: string) => {
+    setReasonChoice(choice);
+    setRejectionReason(choice === OTHER ? "" : choice);
+    const suggested = REMARK_FOR_REASON[choice];
+    if (remarkAuto && suggested) {
+      setRejectionRemarks(suggested);
+      setRemarkChoice(REJECTION_REMARKS.includes(suggested as (typeof REJECTION_REMARKS)[number]) ? suggested : OTHER);
+    }
+  };
+
+  const chooseRemark = (choice: string) => {
+    setRemarkChoice(choice);
+    setRejectionRemarks(choice === OTHER ? "" : choice);
+    setRemarkAuto(false);
   };
 
   return (
@@ -132,12 +188,11 @@ export default function TeacherRequestsPage() {
         subtitle="Review and verify teacher profiles"
       />
 
-      <input
-        type="text"
+      <SearchInput
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by name"
-        className="w-full max-w-xs mb-4 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        onChange={setSearch}
+        placeholder="Search name, email, phone, address, qualification…"
+        shown={requests.length}
       />
 
       {/* Status Filter Tabs */}
@@ -169,13 +224,35 @@ export default function TeacherRequestsPage() {
       >
         {selected && !viewingDoc && (
           <div className="space-y-3 text-sm">
-            <div className="flex items-center gap-2 mb-1">
-              <StatusBadge status={selected.status} />
-              {selected.createdAt && (
-                <span className="text-slate-400 text-xs">
-                  Submitted {new Date(selected.createdAt).toLocaleDateString()}
-                </span>
+            <div className="flex items-center gap-3 mb-1">
+              {selected.profilePicture ? (
+                <button
+                  onClick={() => setViewingDoc(getImageUrl(selected.profilePicture))}
+                  title="View full photo"
+                  className="cursor-zoom-in rounded-full"
+                >
+                  <TeacherAvatar
+                    name={selected.name || selected.user?.name}
+                    src={getImageUrl(selected.profilePicture)}
+                    size={64}
+                  />
+                </button>
+              ) : (
+                <TeacherAvatar name={selected.name || selected.user?.name} size={64} />
               )}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <StatusBadge status={selected.status} kind="teacherStatus" />
+                  {selected.createdAt && (
+                    <span className="text-slate-400 text-xs">
+                      Submitted {new Date(selected.createdAt).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+                {!selected.profilePicture && (
+                  <p className="text-xs text-slate-400 italic">No profile photo</p>
+                )}
+              </div>
             </div>
 
             {[
@@ -390,37 +467,75 @@ export default function TeacherRequestsPage() {
                 <span className="font-medium text-slate-700">
                   {rejectTarget.name || rejectTarget.user?.name}
                 </span>
-                . The teacher will be notified via email, push notification, and
-                in-app notification.
+                . The teacher will be notified in the app and by push
+                notification.
               </p>
             </div>
-            <div className="space-y-3">
+            <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label htmlFor="reject-reason" className="block text-sm font-medium text-slate-700 mb-1">
                   Reason <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={rejectionReason}
-                  onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="e.g. CV not readable, Invalid ID document"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                <select
+                  id="reject-reason"
+                  value={reasonChoice}
+                  onChange={(e) => chooseReason(e.target.value)}
                   disabled={!!processing}
-                  autoFocus
-                />
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">Choose a reason…</option>
+                  {REJECTION_REASONS.map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                  <option value={OTHER}>Other (type your own)</option>
+                </select>
+                {reasonChoice && (
+                  <input
+                    type="text"
+                    value={rejectionReason}
+                    onChange={(e) => setRejectionReason(e.target.value)}
+                    placeholder="Type the reason"
+                    aria-label="Reason text (you can edit it)"
+                    className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                    disabled={!!processing}
+                    autoFocus={reasonChoice === OTHER}
+                  />
+                )}
+                {reasonChoice && reasonChoice !== OTHER && (
+                  <p className="mt-1 text-xs text-slate-400">You can edit the text above.</p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  Remarks <span className="text-slate-400">(optional)</span>
+                <label htmlFor="reject-remark" className="block text-sm font-medium text-slate-700 mb-1">
+                  Remarks <span className="text-slate-400">(shown to the teacher)</span>
                 </label>
-                <textarea
-                  value={rejectionRemarks}
-                  onChange={(e) => setRejectionRemarks(e.target.value)}
-                  placeholder="e.g. Please upload a clearer scan of your ID and resubmit your profile"
-                  rows={3}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                <select
+                  id="reject-remark"
+                  value={remarkChoice}
+                  onChange={(e) => chooseRemark(e.target.value)}
                   disabled={!!processing}
-                />
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
+                >
+                  <option value="">No remark</option>
+                  {REJECTION_REMARKS.map((r) => (
+                    <option key={r} value={r}>{r.length > 70 ? `${r.slice(0, 67)}…` : r}</option>
+                  ))}
+                  <option value={OTHER}>Other (type your own)</option>
+                </select>
+                {(remarkChoice || rejectionRemarks) && (
+                  <textarea
+                    value={rejectionRemarks}
+                    onChange={(e) => {
+                      setRejectionRemarks(e.target.value);
+                      setRemarkAuto(false);
+                    }}
+                    placeholder="Type the remark"
+                    aria-label="Remark text (you can edit it)"
+                    rows={3}
+                    className="mt-2 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent resize-none"
+                    disabled={!!processing}
+                  />
+                )}
               </div>
             </div>
             <div className="flex gap-3 mt-5">
@@ -429,6 +544,8 @@ export default function TeacherRequestsPage() {
                   setRejectTarget(null);
                   setRejectionReason("");
                   setRejectionRemarks("");
+                  setReasonChoice("");
+                  setRemarkChoice("");
                 }}
                 disabled={!!processing}
                 className="flex-1 px-4 py-2.5 border border-slate-300 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-40 cursor-pointer"
@@ -453,9 +570,11 @@ export default function TeacherRequestsPage() {
       ) : requests.length === 0 ? (
         <EmptyState
           message={
-            statusFilter
-              ? `No ${statusFilter.replace(/_/g, " ")} requests`
-              : "No verification requests"
+            search.trim()
+              ? `No ${statusFilter ? `${labelFor("teacherStatus", statusFilter).toLowerCase()} ` : ""}requests match "${search.trim()}"`
+              : statusFilter
+                ? `No ${labelFor("teacherStatus", statusFilter).toLowerCase()} requests`
+                : "No verification requests"
           }
         />
       ) : (
@@ -465,8 +584,15 @@ export default function TeacherRequestsPage() {
               key: "name",
               header: "Name",
               render: (r) => (
-                <span className="font-medium text-slate-900">
-                  {r.name || r.user?.name}
+                <span className="inline-flex items-center gap-2.5">
+                  <TeacherAvatar
+                    name={r.name || r.user?.name}
+                    src={r.profilePicture ? getImageUrl(r.profilePicture) : null}
+                    size={32}
+                  />
+                  <span className="font-medium text-slate-900">
+                    {r.name || r.user?.name}
+                  </span>
                 </span>
               ),
             },
@@ -491,7 +617,7 @@ export default function TeacherRequestsPage() {
               key: "qualification",
               header: "Qualification",
               render: (r) => (
-                <span className="text-slate-500 max-w-55 inline-block truncate">
+                <span className="text-slate-500 max-w-64 inline-block truncate">
                   {r.academicQualification || "—"}
                 </span>
               ),
@@ -501,10 +627,10 @@ export default function TeacherRequestsPage() {
               header: "Status",
               render: (r) => (
                 <div>
-                  <StatusBadge status={r.status} />
+                  <StatusBadge status={r.status} kind="teacherStatus" />
                   {r.status === "rejected" && r.rejectionReason && (
                     <p
-                      className="text-red-500 text-xs mt-0.5 max-w-40 truncate"
+                      className="text-red-500 text-xs mt-0.5 max-w-48 truncate"
                       title={r.rejectionReason}
                     >
                       {r.rejectionReason}

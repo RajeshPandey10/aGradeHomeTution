@@ -18,15 +18,24 @@ import {
   ExternalLink,
   ZoomIn,
 } from "lucide-react";
-import { parentService, ParentProfile } from "@/services/parentService";
+import { parentService, ParentProfile, populatedUser } from "@/services/parentService";
 import { useToast } from "@/hooks/useToast";
 import { useRealtimeRefresh } from "@/lib/socket";
 import { PageHeader, DataTable } from "@/components/admin/DataTable";
 import { ActionButton, ActionButtonSolid, Loading, EmptyState } from "@/components/admin/UI";
 import { Modal } from "@/components/admin/Modal";
 import { ImageLightbox, useLightbox } from "@/components/admin/ImageLightbox";
+import { SearchInput } from "@/components/admin/SearchInput";
 import { getImageUrl } from "@/lib/image";
+import { matchesSearch } from "@/lib/search";
 import api from "@/lib/axios";
+import { labelFor } from "@/lib/enums";
+import { getErrorMessage } from "@/lib/errors";
+import { formatRs } from "@/lib/money";
+
+const paidFor = (r: ParentProfile) => r.payment?.payable || r.paymentSlip?.paymentAmount || 0;
+const logAmount = (log: { details?: { refundedAmount?: number; payment?: { payable?: number | null; paymentAmount?: number | null } } }) =>
+  log.details?.refundedAmount ?? log.details?.payment?.payable ?? log.details?.payment?.paymentAmount ?? null;
 
 interface TeacherProfileSnapshot {
   name?: string;
@@ -48,6 +57,10 @@ interface RefundSnapshot {
   originalRefundRequest?: { reason?: string; reasons?: string; phoneNumber?: string; qrImage?: string; requestedAt?: string };
   resolution?: "vacant" | "delete" | "keep";
   adminReason?: string;
+  /** What the teacher had paid (recorded from now on). */
+  payment?: { fulfillmentType?: string; payable?: number | null; paymentAmount?: number | null; medium?: string | null; paymentRef?: string | null };
+  /** Approved refunds: what was deducted from revenue. */
+  refundedAmount?: number;
 }
 
 interface RefundLog {
@@ -157,6 +170,7 @@ export default function RefundsPage() {
   const [rejectedLogs, setRejectedLogs] = useState<RefundLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("pending");
+  const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<ParentProfile | null>(null);
   const [selectedLog, setSelectedLog] = useState<RefundLog | null>(null);
   const [processing, setProcessing] = useState<string | null>(null);
@@ -179,17 +193,64 @@ export default function RefundsPage() {
       setRequests(requestsRes.data || []);
       setApprovedLogs(approvedRes.data.data?.logs || []);
       setRejectedLogs(rejectedRes.data.data?.logs || []);
-    } catch {
-      toast.error("Failed to load refund requests");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to load refund requests"));
     } finally {
       setLoading(false);
     }
   }, [toast]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
-  useRealtimeRefresh(fetchAll, ["request:available", "request:fulfilled", "parent-request:status-updated", "parent-request:deleted"]);
+  useRealtimeRefresh(fetchAll, ["request:available", "request:fulfilled", "parent-request:status-updated", "parent-request:deleted", "notification:new", "revenue:updated"]);
 
   const pending = requests.filter((r) => r.refund?.requestedBy && !r.refund?.refundedBy);
+  const filteredPending = pending.filter((r) =>
+    matchesSearch(search, [
+      r.name,
+      r.phone,
+      r.location,
+      r.status,
+      r.parent?.name,
+      r.parent?.email,
+      r.parent?.phoneNumber,
+      r.assignedTeacher?.name,
+      r.assignedTeacher?.email,
+      r.assignedTeacher?.phoneNumber,
+      r.teacherProfile?.name,
+      r.teacherProfile?.phone,
+      populatedUser(r.refund?.requestedBy)?.name,
+      populatedUser(r.refund?.requestedBy)?.email,
+      r.refund?.reason,
+      r.refund?.reasons,
+      r.refund?.phoneNumber,
+      r.paymentSlip?.paymentRef,
+    ]),
+  );
+  const logMatchesSearch = (log: RefundLog) =>
+    matchesSearch(search, [
+      log.details?.tuition?.name,
+      log.details?.tuition?.location,
+      log.details?.parent?.name,
+      log.details?.parent?.email,
+      log.details?.parent?.phoneNumber,
+      log.details?.teacher?.name,
+      log.details?.teacher?.email,
+      log.details?.teacher?.phoneNumber,
+      log.details?.teacher?.profile?.name,
+      log.details?.teacher?.profile?.phone,
+      log.details?.originalRefundRequest?.reason,
+      log.details?.originalRefundRequest?.reasons,
+      log.details?.originalRefundRequest?.phoneNumber,
+      log.details?.adminReason,
+      log.details?.resolution,
+      log.details?.resolution === "delete" && "deleted",
+      log.details?.resolution === "keep" && "kept as is",
+      log.action === "refund_approved" ? "approved" : "rejected",
+      log.performedBy?.name,
+      log.performedBy?.email,
+    ]);
+  const filteredApproved = approvedLogs.filter(logMatchesSearch);
+  const filteredRejected = rejectedLogs.filter(logMatchesSearch);
 
   const handleView = useCallback(async (r: ParentProfile) => {
     try {
@@ -214,8 +275,8 @@ export default function RefundsPage() {
       setApproveReason("");
       setSelected(null);
       fetchAll();
-    } catch {
-      toast.error("Failed to approve refund");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to approve refund"));
     } finally {
       setProcessing(null);
     }
@@ -238,8 +299,8 @@ export default function RefundsPage() {
       setRejectResolution("keep");
       setSelected(null);
       fetchAll();
-    } catch {
-      toast.error("Failed to reject refund");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to reject refund"));
     } finally {
       setProcessing(null);
     }
@@ -255,6 +316,13 @@ export default function RefundsPage() {
     <div>
       <PageHeader title="Refund Requests" subtitle="Review, approve, or reject refund requests submitted by teachers" />
 
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Search tuition, teacher, parent, phone, reason…"
+        shown={tab === "pending" ? filteredPending.length : tab === "approved" ? filteredApproved.length : filteredRejected.length}
+        total={tab === "pending" ? pending.length : tab === "approved" ? approvedLogs.length : rejectedLogs.length}
+      />
       <div className="flex gap-1.5 mb-5 flex-wrap">
         {tabs.map((t) => (
           <button
@@ -278,7 +346,7 @@ export default function RefundsPage() {
               <DetailRow label="Name" value={selected.name} icon={User} />
               <DetailRow label="Location" value={selected.location} icon={MapPin} />
               <DetailRow label="Salary" value={selected.salary ? `Rs. ${selected.salary}` : undefined} icon={DollarSign} />
-              <DetailRow label="Duration" value={selected.duration} />
+              <DetailRow label="Duration" value={labelFor("duration", selected.duration)} />
             </div>
 
             {selected.parent && (
@@ -310,6 +378,7 @@ export default function RefundsPage() {
                     <DetailRow label="Gross Amount" value={`Rs. ${selected.payment.grossAmount}`} icon={DollarSign} />
                     <DetailRow label={`Platform Fee (${selected.payment.percentage}%)`} value={`Rs. ${selected.payment.payable}`} />
                     <DetailRow label="Teacher Net Amount" value={`Rs. ${selected.payment.total}`} />
+                    <DetailRow label="Paid (refundable)" value={formatRs(paidFor(selected))} />
                   </div>
                 </div>
               </>
@@ -319,7 +388,7 @@ export default function RefundsPage() {
               <>
                 <SectionHeader title="Refund Request" />
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2">
-                  <DetailRow label="Requested By" value={selected.refund.requestedBy.name} icon={User} />
+                  <DetailRow label="Requested By" value={populatedUser(selected.refund.requestedBy)?.name} icon={User} />
                   <DetailRow label="Reason" value={selected.refund.reason || selected.refund.reasons} />
                   {selected.refund.phoneNumber && <DetailRow label="Phone" value={selected.refund.phoneNumber} icon={Phone} />}
                   <DetailRow label="Requested At" value={selected.refund.requestedAt ? new Date(selected.refund.requestedAt).toLocaleString() : undefined} icon={Calendar} />
@@ -352,7 +421,7 @@ export default function RefundsPage() {
                   <DetailRow label="Name" value={selectedLog.details.tuition.name} icon={User} />
                   <DetailRow label="Location" value={selectedLog.details.tuition.location} icon={MapPin} />
                   <DetailRow label="Salary" value={selectedLog.details.tuition.salary ? `Rs. ${selectedLog.details.tuition.salary}` : undefined} icon={DollarSign} />
-                  <DetailRow label="Duration" value={selectedLog.details.tuition.duration} />
+                  <DetailRow label="Duration" value={labelFor("duration", selectedLog.details.tuition.duration)} />
                 </div>
               </>
             )}
@@ -393,6 +462,9 @@ export default function RefundsPage() {
             <SectionHeader title={selectedLog.action === "refund_approved" ? "Approval Decision" : "Rejection Decision"} />
             <div className={`border rounded-lg p-4 space-y-2 ${selectedLog.action === "refund_approved" ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
               <DetailRow label="Admin Reason" value={selectedLog.details?.adminReason} />
+              {selectedLog.action === "refund_approved" && logAmount(selectedLog) !== null && (
+                <DetailRow label="Deducted from revenue" value={formatRs(logAmount(selectedLog))} />
+              )}
               {selectedLog.details?.resolution && (
                 <DetailRow
                   label="Resolution"
@@ -424,6 +496,9 @@ export default function RefundsPage() {
             <h2 className="text-lg font-semibold text-slate-900 mb-2">Approve Refund</h2>
             <p className="text-sm text-slate-600 mb-4">
               Call <span className="font-medium text-slate-900">{approveTarget.parent?.name || "the parent"}</span> first to confirm whether they want to continue with aGrade. Then choose what happens to <span className="font-medium text-slate-900">{approveTarget.name}</span>&apos;s tuition request.
+            </p>
+            <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">
+              <span className="font-semibold">{formatRs(paidFor(approveTarget))}</span> paid by {approveTarget.assignedTeacher?.name || "the teacher"} will be deducted from revenue today.
             </p>
             <div className="space-y-3">
               <button
@@ -576,7 +651,15 @@ export default function RefundsPage() {
       {loading ? (
         <Loading />
       ) : tab === "pending" ? (
-        pending.length === 0 ? <EmptyState message="No pending refund requests" /> : (
+        filteredPending.length === 0 ? (
+          <EmptyState
+            message={
+              search.trim()
+                ? `No pending refund requests match "${search.trim()}"`
+                : "No pending refund requests"
+            }
+          />
+        ) : (
           <DataTable
             columns={[
               { key: "name", header: "Tuition", render: (r) => (
@@ -593,12 +676,15 @@ export default function RefundsPage() {
               )},
               { key: "requestedBy", header: "Requested By", render: (r) => (
                 <div>
-                  <span className="text-slate-900 font-medium">{r.refund?.requestedBy?.name || "—"}</span>
-                  <p className="text-slate-400 text-xs">{r.refund?.requestedBy?.email}</p>
+                  <span className="text-slate-900 font-medium">{populatedUser(r.refund?.requestedBy)?.name || "—"}</span>
+                  <p className="text-slate-400 text-xs">{populatedUser(r.refund?.requestedBy)?.email}</p>
                 </div>
               )},
+              { key: "paid", header: "Paid", render: (r) => (
+                <span className="font-semibold tabular-nums text-slate-900">{formatRs(paidFor(r))}</span>
+              )},
               { key: "reason", header: "Reason", render: (r) => (
-                <span className="text-slate-600 text-xs max-w-65 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
+                <span className="text-slate-600 text-xs max-w-80 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
               )},
               { key: "requestedAt", header: "Requested At", render: (r) => (
                 <span className="inline-flex items-center gap-1 text-slate-500 text-xs"><Calendar size={12} />{r.refund?.requestedAt ? new Date(r.refund.requestedAt).toLocaleDateString() : "—"}</span>
@@ -611,43 +697,53 @@ export default function RefundsPage() {
                 </div>
               )},
             ]}
-            data={pending}
+            data={filteredPending}
           />
         )
       ) : tab === "approved" ? (
-        approvedLogs.length === 0 ? <EmptyState message="No approved refunds yet" /> : (
+        filteredApproved.length === 0 ? (
+          <EmptyState
+            message={
+              search.trim()
+                ? `No approved refunds match "${search.trim()}"`
+                : "No approved refunds yet"
+            }
+          />
+        ) : (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full">
+            <table className="table-text w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/50">
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Resolution</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Approved At</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Refunded</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Resolution</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Approved At</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {approvedLogs.map((log) => (
+                {filteredApproved.map((log) => (
                   <tr key={log._id} className="hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5 text-sm">
+                    <td className="px-5 py-5.5 text-lg">
                       <span className="font-medium text-slate-900">{log.details?.tuition?.name || "—"}</span>
                       {log.details?.tuition?.location && <p className="text-slate-400 text-xs flex items-center gap-1"><MapPin size={11} />{log.details.tuition.location.split(",")[0]}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600">{log.details?.teacher?.name || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs">
+                    <td className="px-5 py-5.5 text-lg text-slate-600">{log.details?.teacher?.name || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg font-semibold tabular-nums text-red-700">{logAmount(log) !== null ? `− ${formatRs(logAmount(log))}` : "—"}</td>
+                    <td className="px-5 py-5.5 text-sm">
                       <span className={`inline-flex px-2 py-0.5 rounded-full font-medium ${log.details?.resolution === "delete" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
                         {log.details?.resolution === "delete" ? "Deleted" : "Vacant"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.adminReason || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm text-slate-500">
                       <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleDateString()}</span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />
                     </td>
                   </tr>
@@ -657,41 +753,49 @@ export default function RefundsPage() {
           </div>
         )
       ) : (
-        rejectedLogs.length === 0 ? <EmptyState message="No rejected refund requests" /> : (
+        filteredRejected.length === 0 ? (
+          <EmptyState
+            message={
+              search.trim()
+                ? `No rejected refund requests match "${search.trim()}"`
+                : "No rejected refund requests"
+            }
+          />
+        ) : (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-            <table className="w-full">
+            <table className="table-text w-full">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/50">
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Listing</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
-                  <th className="text-left px-5 py-3.5 text-xs font-semibold text-slate-500 uppercase tracking-wider">Rejected At</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Tuition</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Teacher</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Listing</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Admin Reason</th>
+                  <th className="text-left px-5 py-4.5 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Rejected At</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rejectedLogs.map((log) => (
+                {filteredRejected.map((log) => (
                   <tr key={log._id} className="hover:bg-slate-50/50">
-                    <td className="px-5 py-3.5 text-sm">
+                    <td className="px-5 py-5.5 text-lg">
                       <span className="font-medium text-slate-900">{log.details?.tuition?.name || "—"}</span>
                       {log.details?.tuition?.location && <p className="text-slate-400 text-xs flex items-center gap-1"><MapPin size={11} />{log.details.tuition.location.split(",")[0]}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600">{log.details?.teacher?.name || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs">
+                    <td className="px-5 py-5.5 text-lg text-slate-600">{log.details?.teacher?.name || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm">
                       <span className={`inline-flex px-2 py-0.5 rounded-full font-medium ${
                         log.details?.resolution === "delete" ? "bg-red-100 text-red-700" : log.details?.resolution === "vacant" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"
                       }`}>
                         {log.details?.resolution === "delete" ? "Deleted" : log.details?.resolution === "vacant" ? "Vacant" : "Kept As Is"}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-600 max-w-65 whitespace-normal">{log.details?.adminReason || "—"}</td>
-                    <td className="px-5 py-3.5 text-xs text-slate-500">
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
+                    <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
+                    <td className="px-5 py-5.5 text-sm text-slate-500">
                       <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleString()}</span>
                     </td>
-                    <td className="px-5 py-3.5 text-right">
+                    <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />
                     </td>
                   </tr>

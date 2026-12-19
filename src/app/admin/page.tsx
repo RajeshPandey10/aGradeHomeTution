@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { isAxiosError } from "axios";
 import api from "@/lib/axios";
 import {
   Users,
@@ -11,18 +12,156 @@ import {
   CreditCard,
   DollarSign,
   ShieldCheck,
+  UserPlus,
+  UserCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useRealtimeRefresh } from "@/lib/socket";
 import { useToast } from "@/hooks/useToast";
 import { StatCard, PageHeader } from "@/components/admin/DataTable";
+import type { ParentAccount, ParentProfile } from "@/services/parentService";
+import type { TeacherProfile } from "@/services/teacherService";
+import { revenueService } from "@/services/revenueService";
+import { getErrorMessage } from "@/lib/errors";
 
-interface Stat {
+type StatKey =
+  | "parents"
+  | "teachersSignedUp"
+  | "teachersWithCv"
+  | "teachersVerified"
+  | "teachersToReview"
+  | "parentRequestsToApprove"
+  | "bookingsToReview"
+  | "tuitionsBooked"
+  | "feesEarned";
+
+const formatRupees = (amount: number) => `Rs. ${amount.toLocaleString("en-IN")}`;
+
+// Each card says in plain words what its number counts and links to the page
+// behind it. The three teacher cards read as a funnel:
+// signed up → uploaded a CV → verified.
+const STAT_CARDS: {
+  key: StatKey;
   label: string;
-  value: number;
-  icon: React.ComponentType<{ size?: number }>;
+  description: string;
+  href: string;
+  icon: React.ComponentType<{ size?: number; className?: string }>;
   color: string;
   bg: string;
+  format?: (value: number) => string;
+}[] = [
+  {
+    key: "parents",
+    label: "Parents",
+    description: "Parent accounts registered",
+    href: "/admin/parents",
+    icon: Users,
+    color: "text-blue-600",
+    bg: "bg-blue-100",
+  },
+  {
+    key: "teachersSignedUp",
+    label: "Teachers signed up",
+    description: "Every teacher account, with or without a CV",
+    href: "/admin/teachers?view=no-profile",
+    icon: UserPlus,
+    color: "text-sky-600",
+    bg: "bg-sky-100",
+  },
+  {
+    key: "teachersWithCv",
+    label: "Teachers with CV",
+    description: "Submitted their profile and CV",
+    href: "/admin/teachers",
+    icon: GraduationCap,
+    color: "text-emerald-600",
+    bg: "bg-emerald-100",
+  },
+  {
+    key: "teachersVerified",
+    label: "Verified teachers",
+    description: "Approved — can apply for tuitions",
+    href: "/admin/teachers",
+    icon: ShieldCheck,
+    color: "text-teal-600",
+    bg: "bg-teal-100",
+  },
+  {
+    key: "teachersToReview",
+    label: "Teachers to review",
+    description: "Profiles waiting for your approval",
+    href: "/admin/teacher-requests",
+    icon: ClipboardCheck,
+    color: "text-amber-600",
+    bg: "bg-amber-100",
+  },
+  {
+    key: "parentRequestsToApprove",
+    label: "Parent requests to approve",
+    description: "Tuition requests not yet published",
+    href: "/admin/parent-requests",
+    icon: ClipboardList,
+    color: "text-rose-600",
+    bg: "bg-rose-100",
+  },
+  {
+    key: "bookingsToReview",
+    label: "Bookings to review",
+    description: "A teacher paid — accept or decline",
+    href: "/admin/parent-requests",
+    icon: UserCheck,
+    color: "text-orange-600",
+    bg: "bg-orange-100",
+  },
+  {
+    key: "tuitionsBooked",
+    label: "Tuitions fulfilled",
+    description: "Requests fulfilled now (pre-paid, QR, post-paid or unsold)",
+    href: "/admin/payments",
+    icon: CreditCard,
+    color: "text-indigo-600",
+    bg: "bg-indigo-100",
+  },
+  {
+    key: "feesEarned",
+    label: "Net revenue (all time)",
+    description: "Pre-pay + QR + post-pay collected + unsold − refunds",
+    href: "/admin/revenue",
+    icon: DollarSign,
+    color: "text-emerald-600",
+    bg: "bg-emerald-100",
+    format: formatRupees,
+  },
+];
+
+const EMPTY_STATS: Record<StatKey, number> = {
+  parents: 0,
+  teachersSignedUp: 0,
+  teachersWithCv: 0,
+  teachersVerified: 0,
+  teachersToReview: 0,
+  parentRequestsToApprove: 0,
+  bookingsToReview: 0,
+  tuitionsBooked: 0,
+  feesEarned: 0,
+};
+
+// Reflects whether this page's own stats requests just succeeded.
+type ApiStatus = "checking" | "online" | "error" | "unreachable";
+
+const API_STATUS: Record<ApiStatus, { label: string; color: string }> = {
+  checking: { label: "Checking...", color: "text-slate-500" },
+  online: { label: "Online", color: "text-emerald-600" },
+  error: { label: "Responding with errors", color: "text-amber-600" },
+  unreachable: { label: "Unreachable", color: "text-red-600" },
+};
+
+interface TeachersResponse {
+  data: TeacherProfile[];
+  accountCount?: number;
+  registeredCount?: number;
+  verifiedCount?: number;
+  withoutProfileCount?: number;
 }
 
 interface ActivityDay {
@@ -73,185 +212,86 @@ export default function AdminDashboard() {
     revenue: 0,
   });
   const [activityDays, setActivityDays] = useState<ActivityDay[]>([]);
-  const [stats, setStats] = useState<Stat[]>([
-    {
-      label: "Total Parents",
-      value: 0,
-      icon: Users,
-      color: "text-blue-600",
-      bg: "bg-blue-100",
-    },
-    {
-      label: "Total Teachers",
-      value: 0,
-      icon: GraduationCap,
-      color: "text-emerald-600",
-      bg: "bg-emerald-100",
-    },
-    {
-      label: "Verified Teachers",
-      value: 0,
-      icon: ShieldCheck,
-      color: "text-teal-600",
-      bg: "bg-teal-100",
-    },
-    {
-      label: "Pending Teacher Reqs",
-      value: 0,
-      icon: ClipboardCheck,
-      color: "text-amber-600",
-      bg: "bg-amber-100",
-    },
-    {
-      label: "Pending Parent Reqs",
-      value: 0,
-      icon: ClipboardList,
-      color: "text-rose-600",
-      bg: "bg-rose-100",
-    },
-    {
-      label: "Fulfilled Requests",
-      value: 0,
-      icon: CreditCard,
-      color: "text-indigo-600",
-      bg: "bg-indigo-100",
-    },
-    {
-      label: "Total Revenue",
-      value: 0,
-      icon: DollarSign,
-      color: "text-emerald-600",
-      bg: "bg-emerald-100",
-    },
-  ]);
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [teachersWithoutCv, setTeachersWithoutCv] = useState(0);
+  const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
 
   const fetchStats = useCallback(async () => {
     try {
-      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes] =
+      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes, revenueRes] =
         await Promise.all([
-          api.get("/api/admin/parents"),
-          api.get("/api/admin/teachers"),
-          api.get("/api/admin/teacher-requests"),
-          api.get("/api/admin/parent-requests"),
+          api.get<{ data: ParentAccount[] }>("/api/admin/parents"),
+          api.get<TeachersResponse>("/api/admin/teachers"),
+          api.get<{ data: TeacherProfile[] }>("/api/admin/teacher-requests"),
+          api.get<{ data: ParentProfile[] }>("/api/admin/parent-requests"),
+          // Money comes from the revenue ledger, so it stays right after a
+          // request is refunded, made vacant or deleted
+          revenueService.overview({ from: fromDate, to: toDate, granularity: "day" }),
         ]);
+      const revenue = revenueRes.data;
+      const revenueByDay = new Map(revenue.series.map((p) => [p.key, p]));
 
       const pendingTeachers =
-        teacherReqsRes.data.data?.filter((t: any) => t.status === "in_review")
+        teacherReqsRes.data.data?.filter((t) => t.status === "in_review")
           .length || 0;
       const pendingParents =
-        parentReqsRes.data.data?.filter((t: any) => t.status === "pending")
+        parentReqsRes.data.data?.filter((t) => t.status === "pending")
           .length || 0;
       const parentReqs = parentReqsRes.data.data || [];
-      const fulfilledReqs = parentReqs.filter(
-        (r: any) => r.status === "fulfilled",
-      );
-      const totalRevenue = fulfilledReqs.reduce(
-        (sum: number, r: any) => sum + (r.payment?.payable || 0),
-        0,
-      );
+      const fulfilledReqs = parentReqs.filter((r) => r.status === "fulfilled");
       const isInRange = (value: string | undefined) => {
         const date = dateKey(value);
         return date >= fromDate && date <= toDate;
       };
-      const periodRequests = parentReqs.filter((r: any) =>
+      const periodRequests = parentReqs.filter((r) =>
         isInRange(r.createdAt),
       );
       const dayTeacherRequests = (teacherReqsRes.data.data || []).filter(
-        (t: any) => isInRange(t.createdAt),
-      );
-      const periodFulfilled = parentReqs.filter(
-        (r: any) =>
-          r.status === "fulfilled" &&
-          isInRange(r.paymentSlip?.paidAt || r.createdAt),
+        (t) => isInRange(t.createdAt),
       );
       setDailySummary({
         parentRequests: periodRequests.length,
         teacherRequests: dayTeacherRequests.length,
-        fulfilled: periodFulfilled.length,
-        revenue: periodFulfilled.reduce(
-          (sum: number, r: any) => sum + (r.payment?.payable || 0),
-          0,
-        ),
+        fulfilled: revenue.totals.deals,
+        revenue: revenue.totals.net,
       });
 
       const activity = getDateRange(fromDate, toDate).map((date) => {
         const parentRequests = parentReqs.filter(
-          (request: any) => dateKey(request.createdAt) === date,
+          (request) => dateKey(request.createdAt) === date,
         ).length;
         const teacherRequests = (teacherReqsRes.data.data || []).filter(
-          (request: any) => dateKey(request.createdAt) === date,
+          (request) => dateKey(request.createdAt) === date,
         ).length;
-        const payments = parentReqs.filter(
-          (request: any) =>
-            request.status === "fulfilled" &&
-            dateKey(request.paymentSlip?.paidAt || request.createdAt) === date,
-        );
+        const point = revenueByDay.get(date);
         return {
           date,
           parentRequests,
           teacherRequests,
-          payments: payments.length,
-          revenue: payments.reduce(
-            (sum: number, request: any) =>
-              sum + (request.payment?.payable || 0),
-            0,
-          ),
+          payments: point?.deals || 0,
+          revenue: point?.net || 0,
         };
       });
       setActivityDays(activity);
-      setStats([
-        {
-          label: "Total Parents",
-          value: parentsRes.data.data?.length || 0,
-          icon: Users,
-          color: "text-blue-600",
-          bg: "bg-blue-100",
-        },
-        {
-          label: "Total Teachers",
-          value: teachersRes.data.registeredCount ?? teachersRes.data.data?.length ?? 0,
-          icon: GraduationCap,
-          color: "text-emerald-600",
-          bg: "bg-emerald-100",
-        },
-        {
-          label: "Verified Teachers",
-          value: teachersRes.data.verifiedCount ?? 0,
-          icon: ShieldCheck,
-          color: "text-teal-600",
-          bg: "bg-teal-100",
-        },
-        {
-          label: "Pending Teacher Reqs",
-          value: pendingTeachers,
-          icon: ClipboardCheck,
-          color: "text-amber-600",
-          bg: "bg-amber-100",
-        },
-        {
-          label: "Pending Parent Reqs",
-          value: pendingParents,
-          icon: ClipboardList,
-          color: "text-rose-600",
-          bg: "bg-rose-100",
-        },
-        {
-          label: "Fulfilled Requests",
-          value: fulfilledReqs.length,
-          icon: CreditCard,
-          color: "text-indigo-600",
-          bg: "bg-indigo-100",
-        },
-        {
-          label: "Total Revenue",
-          value: totalRevenue,
-          icon: DollarSign,
-          color: "text-emerald-600",
-          bg: "bg-emerald-100",
-        },
-      ]);
-    } catch {
-      toast.error("Failed to load dashboard stats");
+      setStats({
+        parents: parentsRes.data.data?.length || 0,
+        teachersSignedUp: teachersRes.data.accountCount ?? 0,
+        teachersWithCv:
+          teachersRes.data.registeredCount ?? teachersRes.data.data?.length ?? 0,
+        teachersVerified: teachersRes.data.verifiedCount ?? 0,
+        teachersToReview: pendingTeachers,
+        parentRequestsToApprove: pendingParents,
+        bookingsToReview: parentReqs.filter((r) => r.status === "under_review").length,
+        tuitionsBooked: fulfilledReqs.length,
+        feesEarned: revenue.allTimeNet,
+      });
+      setTeachersWithoutCv(teachersRes.data.withoutProfileCount ?? 0);
+      setApiStatus("online");
+    } catch (err) {
+      // Only a failed request says anything about the API itself.
+      if (isAxiosError(err)) setApiStatus(err.response ? "error" : "unreachable");
+      else setApiStatus("online");
+      toast.error(getErrorMessage(err, "Failed to load dashboard stats"));
     }
   }, [fromDate, toDate, toast]);
 
@@ -267,7 +307,10 @@ export default function AdminDashboard() {
     "teacher-profile:status-updated",
     "parent-request:status-updated",
     "parent-request:created",
-  ]);
+    "request:under-review",
+    "revenue:updated",
+    "post-payment:updated",
+  ], 800);
 
   if (!isAuthenticated) {
     return (
@@ -358,9 +401,18 @@ export default function AdminDashboard() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {stats.map((s) => (
-          <StatCard key={s.label} {...s} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        {STAT_CARDS.map(({ key, format, ...card }) => (
+          <StatCard
+            key={key}
+            {...card}
+            value={format ? format(stats[key]) : stats[key]}
+            hint={
+              key === "teachersSignedUp" && teachersWithoutCv > 0
+                ? `${teachersWithoutCv} still ${teachersWithoutCv === 1 ? "needs" : "need"} to upload a CV`
+                : undefined
+            }
+          />
         ))}
       </div>
 
@@ -386,12 +438,12 @@ export default function AdminDashboard() {
               color: "text-amber-600",
             },
             {
-              label: "Payments",
+              label: "Deals closed",
               value: dailySummary.fulfilled,
               color: "text-blue-600",
             },
             {
-              label: "Daily Revenue",
+              label: "Net Revenue",
               value: `Rs. ${dailySummary.revenue.toLocaleString()}`,
               color: "text-emerald-600",
             },
@@ -419,20 +471,20 @@ export default function AdminDashboard() {
           </p>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-180">
+          <table className="table-text w-full min-w-180">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/60">
                 {[
                   "Date",
                   "Parent Requests",
                   "Teacher Requests",
-                  "Payments",
-                  "Revenue",
+                  "Deals",
+                  "Net Revenue",
                   "Total Activity",
                 ].map((heading) => (
                   <th
                     key={heading}
-                    className="px-5 py-3.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-500"
+                    className="px-5 py-4.5 text-left text-[13px] font-semibold uppercase tracking-wider text-slate-500"
                   >
                     {heading}
                   </th>
@@ -445,7 +497,7 @@ export default function AdminDashboard() {
                   day.parentRequests + day.teacherRequests + day.payments;
                 return (
                   <tr key={day.date} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-3.5 text-sm font-medium text-slate-900">
+                    <td className="px-5 py-5.5 text-lg font-medium text-slate-900">
                       {new Date(`${day.date}T00:00:00`).toLocaleDateString(
                         "en-US",
                         {
@@ -456,19 +508,19 @@ export default function AdminDashboard() {
                         },
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-rose-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-rose-600 font-medium">
                       {day.parentRequests}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-amber-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-amber-600 font-medium">
                       {day.teacherRequests}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-blue-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-blue-600 font-medium">
                       {day.payments}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-emerald-600 font-medium">
+                    <td className="px-5 py-5.5 text-lg text-emerald-600 font-medium">
                       Rs. {day.revenue.toLocaleString()}
                     </td>
-                    <td className="px-5 py-3.5 text-sm font-semibold text-slate-900">
+                    <td className="px-5 py-5.5 text-lg font-semibold text-slate-900">
                       {totalActivity}
                     </td>
                   </tr>
@@ -495,7 +547,8 @@ export default function AdminDashboard() {
                 href: "/admin/parent-requests",
                 label: "Review Parent Tuition Requests",
               },
-              { href: "/admin/payments", label: "View Payments & Invoices" },
+              { href: "/admin/payments", label: "View Pre Payments & Invoices" },
+              { href: "/admin/post-payments", label: "Track Post Payments" },
               { href: "/admin/notices", label: "Manage Notices" },
               { href: "/admin/cms", label: "Update CMS Content" },
             ].map((item) => (
@@ -516,8 +569,8 @@ export default function AdminDashboard() {
             {[
               {
                 label: "API Status",
-                value: "Online",
-                color: "text-emerald-600",
+                value: API_STATUS[apiStatus].label,
+                color: API_STATUS[apiStatus].color,
               },
               {
                 label: "Environment",

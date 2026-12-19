@@ -19,3 +19,56 @@ input::placeholder,
 textarea::placeholder {
   color: #94a3b8;
 }
+
+/*
+ * Scrollbars that stay visible (macOS hides them until you scroll), so a
+ * table that is wider or taller than the screen shows it can be scrolled.
+ */
+.scrollbar-visible::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+.scrollbar-visible::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+.scrollbar-visible::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+.scrollbar-visible::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+/* Chrome ignores the ::-webkit-scrollbar styles once these are set, so only
+   browsers without them (Firefox) get the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  .scrollbar-visible {
+    scrollbar-width: auto;
+    scrollbar-color: #94a3b8 #f1f5f9;
+  }
+}
+
+/*
+ * Tables read larger: cell text is 18px (set on the cells), and every
+ * smaller size used inside a table (headers, sub-lines, badges) is raised to
+ * match, keeping the same order of sizes.
+ * Put `table-text` on the <table>. Kept in the utilities layer so the
+ * two-class selectors win over the plain size classes.
+ */
+@layer utilities {
+  .table-text .text-\[11px\] {
+    font-size: 13px;
+  }
+  .table-text .text-xs {
+    font-size: 14px;
+  }
+  .table-text .text-\[13px\] {
+    font-size: 15px;
+  }
+  .table-text .text-sm {
+    font-size: 16px;
+  }
+}
