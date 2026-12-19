@@ -200,6 +200,8 @@ export const AUDIT_ACTIONS = [
   { value: "request_qr_paid", label: "QR Payment Recorded" },
   { value: "request_vacated", label: "Request Made Vacant" },
   { value: "request_marked_fulfilled", label: "Request Marked Fulfilled (Unsold)" },
+  { value: "teacher_broadcast_started", label: "Notify All Teachers Started" },
+  { value: "teacher_broadcast_stopped", label: "Notify All Teachers Stopped" },
   { value: "payment_coupon_covered", label: "Booked Free With Coupon" },
   { value: "payment_manual_submitted", label: "Manual Payment" },
   { value: "payment_esewa_verified", label: "eSewa Payment" },
@@ -221,6 +223,7 @@ export const AUDIT_ACTIONS = [
   { value: "post_payment_deleted", label: "Post Payment Deleted" },
   { value: "reports_generated", label: "Daily Reports Generated" },
   { value: "reports_deleted", label: "Daily Reports Deleted" },
+  { value: "app_settings_updated", label: "WhatsApp Numbers Changed" },
   { value: "notice_deleted", label: "Notice Deleted" },
   { value: "account_deleted", label: "Account Deleted" },
 ] as const satisfies readonly EnumOption[];

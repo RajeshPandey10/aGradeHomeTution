@@ -71,6 +71,8 @@ export interface PostPayment {
   /** The request is still held by this post payment (not released/reassigned). */
   requestLinked: boolean;
   history?: { action: string; at: string; by?: { _id: string; name?: string } | null; note?: string | null }[];
+  /** The "payment overdue" reminder the teacher was sent once the due date passed (one per due date). */
+  overdueReminder?: { dueDate: string | null; sentAt: string | null; amount: number | null } | null;
   // Ledger (see the backend's ledgerOf)
   collected: number;
   pending: number;

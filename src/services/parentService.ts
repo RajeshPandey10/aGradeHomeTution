@@ -227,6 +227,48 @@ export interface RequestNotificationLogs {
   }[];
 }
 
+/** "Notify all teachers" for one request: every teacher, in batches a fixed interval apart. */
+export interface TeacherBroadcast {
+  _id: string;
+  tuitionRequest: string;
+  status: "running" | "completed" | "stopped";
+  /** admin, request_deleted, or request_<status> (e.g. request_fulfilled) when it stopped by itself. */
+  stopReason?: string | null;
+  sender?: UserRef;
+  stoppedBy?: UserRef;
+  title: string;
+  message: string;
+  total: number;
+  sent: number;
+  batchSize: number;
+  intervalMs: number;
+  batchesSent: number;
+  totalBatches: number;
+  inbox: number;
+  devices: number;
+  delivered: number;
+  failed: number;
+  startedAt: string;
+  nextBatchAt: string | null;
+  finishedAt: string | null;
+  estimatedFinishAt: string | null;
+}
+
+/** How a new send would be split right now. */
+export interface TeacherBroadcastPlan {
+  total: number;
+  batchSize: number;
+  batches: number;
+  intervalMs: number;
+  durationMs: number;
+}
+
+export interface TeacherBroadcastInfo {
+  /** The request's latest send, or null if it was never sent. */
+  current: TeacherBroadcast | null;
+  plan: TeacherBroadcastPlan;
+}
+
 export interface QrPayFields {
   teacherId: string;
   amount: number | string;
@@ -348,4 +390,18 @@ export const parentService = {
   /** Devices reached, failures, reads and teacher interactions for one request's notifications. */
   notificationLogs: (id: string) =>
     handleRequest<RequestNotificationLogs>(() => api.get(`/api/admin/parent-requests/${id}/notification-logs`)),
+
+  /** The request's latest "Notify all teachers" send and how a new one would be split. */
+  teacherBroadcast: (id: string) =>
+    handleRequest<TeacherBroadcastInfo>(() => api.get(`/api/admin/parent-requests/${id}/teacher-broadcast`)),
+
+  /** Sends a vacant request to every teacher, in batches. */
+  notifyAllTeachers: (id: string) =>
+    handleRequest<{ broadcast: TeacherBroadcast; canApply: number; withDevice: number }>(() =>
+      api.post(`/api/admin/parent-requests/${id}/teacher-broadcast`),
+    ),
+
+  /** Stops the running send; teachers already sent to keep their notification. */
+  stopTeacherBroadcast: (id: string) =>
+    handleRequest<{ broadcast: TeacherBroadcast }>(() => api.post(`/api/admin/parent-requests/${id}/teacher-broadcast/stop`)),
 };

@@ -24,6 +24,7 @@ import {
   Map as MapIcon,
   TrendingUp,
   FileDown,
+  Smartphone,
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
@@ -64,6 +65,7 @@ const navItems = [
     icon: History,
   },
   { href: "/admin/email-senders", label: "Email Senders", icon: Mail },
+  { href: "/admin/app-settings", label: "App Settings", icon: Smartphone },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: ShieldCheck },
 ];
 

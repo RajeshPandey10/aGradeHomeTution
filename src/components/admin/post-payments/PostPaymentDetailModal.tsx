@@ -3,6 +3,7 @@
 import {
   Ban,
   BadgeCheck,
+  BellRing,
   Eye,
   KeyRound,
   MapPin,
@@ -31,6 +32,7 @@ const HISTORY_LABEL: Record<string, string> = {
   blacklisted: "Blacklisted",
   pending: "Moved back to pending",
   request_vacated: "Request made vacant",
+  reminded: "Overdue reminder sent to the teacher",
 };
 
 function Btn({
@@ -179,6 +181,17 @@ export function PostPaymentDetailModal({
             </div>
           ))}
         </div>
+
+        {pp.overdueReminder?.sentAt && (
+          <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <BellRing size={15} className="mt-0.5 shrink-0 text-amber-600" aria-hidden />
+            <span>
+              Overdue reminder sent to the teacher on {formatShortDate(pp.overdueReminder.sentAt)}, {formatTime(pp.overdueReminder.sentAt)}
+              {pp.overdueReminder.amount != null ? ` for ${formatRs(pp.overdueReminder.amount)}` : ""}
+              {pp.overdueReminder.dueDate ? `, due ${formatShortDate(pp.overdueReminder.dueDate)}` : ""}.
+            </span>
+          </p>
+        )}
 
         {pp.status === "rejected" && pp.rejectionReason && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-3">

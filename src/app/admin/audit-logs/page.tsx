@@ -64,6 +64,8 @@ const ACTION_COLORS: Record<AuditAction, string> = {
   request_qr_paid: "bg-teal-100 text-teal-700",
   request_vacated: AMBER,
   request_marked_fulfilled: "bg-stone-200 text-stone-700",
+  teacher_broadcast_started: "bg-sky-100 text-sky-700",
+  teacher_broadcast_stopped: AMBER,
   payment_coupon_covered: GREEN,
   payment_manual_submitted: BLUE,
   payment_esewa_verified: "bg-green-100 text-green-700",
@@ -85,6 +87,7 @@ const ACTION_COLORS: Record<AuditAction, string> = {
   post_payment_deleted: RED,
   reports_generated: BLUE,
   reports_deleted: RED,
+  app_settings_updated: "bg-green-100 text-green-700",
   notice_deleted: RED,
   account_deleted: RED,
 };
