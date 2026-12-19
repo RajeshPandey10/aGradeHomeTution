@@ -295,7 +295,7 @@ export function DeclineBookingDialog({
             {/* Mirrors the notification in announceBookingDeclined (backend
                 src/services/bookingReviewService.js) — keep in sync. */}
             <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-slate-400">The teacher will be told</p>
-            <p className="text-sm font-medium text-slate-800">Booking not confirmed</p>
+            <p className="text-sm font-medium text-slate-800">Booking declined</p>
             <p className="text-sm text-slate-700">
               We could not confirm your booking for this tuition.{" "}
               {slip?.paymentAmount ? `Your payment of Rs. ${slip.paymentAmount} will be refunded.` : "Any payment you made will be refunded."}
