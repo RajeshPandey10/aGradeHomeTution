@@ -467,8 +467,8 @@ export default function TeacherRequestsPage() {
                 <span className="font-medium text-slate-700">
                   {rejectTarget.name || rejectTarget.user?.name}
                 </span>
-                . The teacher will be notified via email, push notification, and
-                in-app notification.
+                . The teacher will be notified in the app and by push
+                notification.
               </p>
             </div>
             <div className="space-y-4">
