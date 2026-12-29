@@ -5,22 +5,10 @@ import { BellRing, CheckCheck, Eye, MailOpen, RefreshCw, Smartphone, TriangleAle
 import { Modal } from "@/components/admin/Modal";
 import { EmptyState, Loading, StatusBadge } from "@/components/admin/UI";
 import { getErrorMessage } from "@/lib/errors";
+import { fcmErrorText as errorText } from "@/lib/fcmErrors";
 import { formatShortDate, formatTime } from "@/lib/nepalTime";
 import { parentService, type ParentProfile, type RequestNotificationLogs } from "@/services/parentService";
 
-// Plain words for the Firebase error codes admins will see most
-const ERROR_TEXT: Record<string, string> = {
-  "messaging/registration-token-not-registered": "App uninstalled or logged out (device removed)",
-  "messaging/invalid-registration-token": "Invalid device token (device removed)",
-  "messaging/invalid-argument": "Invalid device token",
-  "messaging/mismatched-credential": "Token from another Firebase project",
-  "messaging/internal-error": "Firebase internal error (temporary)",
-  "messaging/server-unavailable": "Firebase unavailable (temporary)",
-  "messaging/quota-exceeded": "Sending quota exceeded",
-  "messaging/third-party-auth-error": "Apple push (APNs) rejected it",
-  "app/invalid-credential": "Server's Firebase credentials rejected",
-};
-const errorText = (code: string) => ERROR_TEXT[code] || code;
 
 const pct = (n: number | null) => (n === null ? "—" : `${n}%`);
 
