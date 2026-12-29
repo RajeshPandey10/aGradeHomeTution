@@ -7,8 +7,20 @@ export interface FcmBatchResult {
   removedStaleTokens?: number;
 }
 
+export interface FcmSummary {
+  recipients: number;
+  /** Recipients with no phone registered: they only get it in the app's inbox */
+  withoutDevice: number;
+  devices: number;
+  delivered: number;
+  failed: number;
+  removed: number;
+  errorCodes: { code: string; count: number }[];
+}
+
 export interface FcmResult {
   message: string;
+  summary?: FcmSummary;
   results?: FcmBatchResult[];
 }
 

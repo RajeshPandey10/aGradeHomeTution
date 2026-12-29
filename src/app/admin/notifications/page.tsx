@@ -5,6 +5,7 @@ import { Send, Bell, Users, User, Globe } from "lucide-react";
 import { fcmService, FcmResult, FcmBatchResult } from "@/services/fcmService";
 import { useToast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
+import { fcmErrorText } from "@/lib/fcmErrors";
 import { optionsFor } from "@/lib/enums";
 
 // Push targets: every device, or every teacher / parent.
@@ -124,7 +125,24 @@ export default function NotificationsPage() {
         {result && (
           <div className={`mt-4 p-4 border rounded-lg ${result.results?.some((r) => r.successCount > 0) ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
             <p className={`text-sm font-medium ${result.results?.some((r) => r.successCount > 0) ? "text-emerald-800" : "text-red-800"}`}>{result.message}</p>
-            {result.results && result.results.length > 0 && (
+            {result.summary && (
+              <div className="mt-2 space-y-1 text-sm text-slate-700">
+                <p>
+                  <strong>{result.summary.recipients}</strong> recipients: <strong>{result.summary.devices}</strong> phones tried,{" "}
+                  <strong>{result.summary.delivered}</strong> accepted, <strong>{result.summary.failed}</strong> failed.
+                </p>
+                {result.summary.withoutDevice > 0 && (
+                  <p>
+                    <strong>{result.summary.withoutDevice}</strong>{" "}have no phone registered, so they only get it in the app&apos;s inbox.
+                    A phone registers when they log in or open the updated app.
+                  </p>
+                )}
+                {result.summary.errorCodes.map((e) => (
+                  <p key={e.code} className="text-xs text-slate-500">{e.count} × {fcmErrorText(e.code)}</p>
+                ))}
+              </div>
+            )}
+            {!result.summary && result.results && result.results.length > 0 && (
               <div className="mt-2 text-xs space-y-2">
                 {result.results.map((r: FcmBatchResult, i: number) => (
                   <div key={i}>
