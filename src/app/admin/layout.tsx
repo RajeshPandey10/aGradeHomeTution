@@ -8,6 +8,7 @@ import Sidebar from "@/components/admin/Sidebar";
 import Navbar from "@/components/admin/Navbar";
 import { Loader2 } from "lucide-react";
 import AdminEventNotifications from "@/components/admin/AdminEventNotifications";
+import PushProblemBanner from "@/components/admin/PushProblemBanner";
 
 // Pages a logged-out admin can open; every other /admin page needs a session.
 const PUBLIC_PATHS = ["/admin/login", "/admin/verify-otp"];
@@ -53,6 +54,7 @@ export default function AdminLayout({
         <Sidebar />
         <div className="flex min-w-0 min-h-0 flex-1 flex-col overflow-hidden">
           <Navbar />
+          <PushProblemBanner />
           <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
             {children}
           </main>

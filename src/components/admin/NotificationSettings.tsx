@@ -38,6 +38,13 @@ const SAMPLES: (AdminAlert & { label: string })[] = [
     body: "Test · Ram Thapa paid for \"Sita Sharma\" · Baneshwor. Accept or decline the booking.",
     href: "/admin/parent-requests",
   },
+  {
+    label: "Failed push",
+    kind: "push-problem",
+    title: "Push notification failed",
+    body: "Test · 12 of 40 phones didn't get it.",
+    href: "/admin/push-failures",
+  },
 ];
 
 const readPermission = (): PermissionState =>
