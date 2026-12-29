@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useSocket } from "@/lib/socket";
 import { unlockAudio } from "@/lib/alertSound";
 import { AdminAlert, presentAlert } from "@/lib/adminAlerts";
+import { describePushProblem } from "@/lib/fcmErrors";
 import { parentService } from "@/services/parentService";
+import type { PushProblem } from "@/services/pushFailureService";
 import type { TeacherStatus } from "@/lib/enums";
 
 // From the app the request comes without the parent's contact details.
@@ -147,6 +149,18 @@ export default function AdminEventNotifications() {
         body: payload.body || "A teacher has requested a refund.",
         href: "/admin/refunds",
         tag: `refund:${payload.id || Date.now()}`,
+      });
+    },
+
+    // `quiet`: one was announced minutes ago; the banner still updates.
+    "push:problem": (problem: PushProblem & { quiet?: boolean }) => {
+      if (problem.quiet) return;
+      show({
+        kind: "push-problem",
+        title: "Push notification failed",
+        body: `${problem.title || problem.label}. ${describePushProblem(problem)}`,
+        href: "/admin/push-failures",
+        tag: `push-problem:${problem._id}`,
       });
     },
   });

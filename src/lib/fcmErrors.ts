@@ -12,3 +12,9 @@ const FCM_ERROR_TEXT: Record<string, string> = {
 };
 
 export const fcmErrorText = (code: string) => FCM_ERROR_TEXT[code] || code;
+
+/** "56 of 63 phones didn't get it: Token from another Firebase project." */
+export function describePushProblem(p: { failed: number; tried: number; reason: string | null; error: string | null }): string {
+  const reason = p.reason ? fcmErrorText(p.reason) : p.error;
+  return `${p.failed} of ${p.tried} phones didn't get it${reason ? `: ${reason}` : ""}.`;
+}
