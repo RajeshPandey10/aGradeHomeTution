@@ -46,13 +46,15 @@ export function StatusGroupModal({
     const byTeacher = new Map<string, PostPayment[]>();
     for (const pp of records) {
       if (pp.status !== status) continue;
-      const list = byTeacher.get(pp.teacher._id);
+      // Teachers without an account have no id to group by
+      const key = pp.teacher._id || `outside:${pp._id}`;
+      const list = byTeacher.get(key);
       if (list) list.push(pp);
-      else byTeacher.set(pp.teacher._id, [pp]);
+      else byTeacher.set(key, [pp]);
     }
     const copy = COPY[status];
     return [...byTeacher.values()]
-      .map((list) => ({ teacherId: list[0].teacher._id, first: list[0], list, total: list.reduce((s, pp) => s + copy.amount(pp), 0) }))
+      .map((list) => ({ teacherId: list[0].teacher._id || list[0]._id, first: list[0], list, total: list.reduce((s, pp) => s + copy.amount(pp), 0) }))
       .sort((a, b) => b.total - a.total);
   }, [status, records]);
 
@@ -83,7 +85,7 @@ export function StatusGroupModal({
               <div key={teacherId} className="rounded-xl border border-slate-200">
                 <button
                   type="button"
-                  onClick={() => onViewTeacher(teacherId)}
+                  onClick={() => (first.teacher._id ? onViewTeacher(first.teacher._id) : onOpenRecord(first))}
                   className="flex w-full cursor-pointer items-center gap-3 rounded-t-xl p-3 text-left hover:bg-slate-50"
                 >
                   <TeacherAvatar name={name} src={getImageUrl(first.teacherProfile?.profilePicture)} size={40} />

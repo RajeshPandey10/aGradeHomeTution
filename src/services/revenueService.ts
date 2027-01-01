@@ -172,7 +172,24 @@ export interface ReportSettings {
   lastAutoDay?: string | null;
 }
 
+/** One Nepal day of the dashboard's table (backend dailyFiguresService.js). */
+export interface DailyFigures {
+  /** YYYY-MM-DD */
+  day: string;
+  requests: number;
+  /** Teachers who signed up that day and have no CV yet. */
+  logins: number;
+  teacherRequests: number;
+  prepay: number;
+  postpay: number;
+  net: number;
+}
+
 export const revenueService = {
+  /** Oldest day first. Refunds are already taken out. */
+  daily: (range: { from: string; to: string }) =>
+    handleRequest<DailyFigures[]>(() => api.get("/api/admin/revenue/daily", { params: range })),
+
   overview: (params: { from?: string; to?: string; granularity?: Granularity }) =>
     handleRequest<RevenueOverview>(() => api.get("/api/admin/revenue/overview", { params })),
 

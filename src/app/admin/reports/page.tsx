@@ -1,5 +1,6 @@
 "use client";
 
+import { BsDateInput } from "@/components/admin/BsDateInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CalendarClock, CalendarRange, Download, Eye, FileDown, FileText, Loader2, Printer, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/admin/DataTable";
@@ -376,19 +377,19 @@ export default function ReportsPage() {
           <p className="mt-2 text-sm text-slate-600">{GENERATE_HINT[genMode]}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             {genMode === "day" && (
-              <input type="date" value={genDay} max={today} onChange={(e) => setGenDay(e.target.value)} className={inputClass} aria-label="Day" />
+              <BsDateInput value={genDay} max={today} onChange={(v) => setGenDay(v)} className={inputClass} aria-label="Day" />
             )}
             {genMode === "upto" && (
               <>
                 <span>Everything up to</span>
-                <input type="date" value={genTo} max={today} onChange={(e) => setGenTo(e.target.value)} className={inputClass} aria-label="Up to" />
+                <BsDateInput value={genTo} max={today} onChange={(v) => setGenTo(v)} className={inputClass} aria-label="Up to" />
               </>
             )}
             {genMode === "between" && (
               <>
-                <input type="date" value={genFrom} max={genTo || today} onChange={(e) => setGenFrom(e.target.value)} className={inputClass} aria-label="From" />
+                <BsDateInput value={genFrom} max={genTo || today} onChange={(v) => setGenFrom(v)} className={inputClass} aria-label="From" />
                 to
-                <input type="date" value={genTo} min={genFrom || undefined} max={today} onChange={(e) => setGenTo(e.target.value)} className={inputClass} aria-label="To" />
+                <BsDateInput value={genTo} min={genFrom || undefined} max={today} onChange={(v) => setGenTo(v)} className={inputClass} aria-label="To" />
               </>
             )}
             <button
@@ -411,7 +412,7 @@ export default function ReportsPage() {
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Each day&apos;s two reports are made at this time (Nepal time).
-            {settings?.lastAutoDay ? ` Last made for ${settings.lastAutoDay}.` : ""}
+            {settings?.lastAutoDay ? ` Last made for ${formatShortDate(settings.lastAutoDay)}.` : ""}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <label className="inline-flex cursor-pointer items-center gap-2 text-[15px] text-slate-800">
@@ -448,12 +449,12 @@ export default function ReportsPage() {
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             {deleteMode === "between" && (
               <>
-                <input type="date" value={delFrom} max={delTo} onChange={(e) => setDelFrom(e.target.value)} className={inputClass} aria-label="Delete from" />
+                <BsDateInput value={delFrom} max={delTo} onChange={(v) => setDelFrom(v)} className={inputClass} aria-label="Delete from" />
                 to
               </>
             )}
             {deleteMode === "upto" && <span>Everything up to</span>}
-            <input type="date" value={delTo} min={deleteMode === "between" ? delFrom : undefined} onChange={(e) => setDelTo(e.target.value)} className={inputClass} aria-label="Delete to" />
+            <BsDateInput value={delTo} min={deleteMode === "between" ? delFrom : undefined} onChange={(v) => setDelTo(v)} className={inputClass} aria-label="Delete to" />
             <button
               type="button"
               onClick={() => setConfirmRange(true)}

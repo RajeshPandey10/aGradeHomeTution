@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime, formatShortDate } from "@/lib/nepalTime";
 import { useEffect, useState, useCallback } from "react";
 import {
   CheckCircle,
@@ -391,7 +392,7 @@ export default function RefundsPage() {
                   <DetailRow label="Requested By" value={populatedUser(selected.refund.requestedBy)?.name} icon={User} />
                   <DetailRow label="Reason" value={selected.refund.reason || selected.refund.reasons} />
                   {selected.refund.phoneNumber && <DetailRow label="Phone" value={selected.refund.phoneNumber} icon={Phone} />}
-                  <DetailRow label="Requested At" value={selected.refund.requestedAt ? new Date(selected.refund.requestedAt).toLocaleString() : undefined} icon={Calendar} />
+                  <DetailRow label="Requested At" value={selected.refund.requestedAt ? formatDateTime(selected.refund.requestedAt) : undefined} icon={Calendar} />
                   <QrPreview url={selected.refund.qrImage} onZoom={openLightbox} />
                 </div>
               </>
@@ -453,7 +454,7 @@ export default function RefundsPage() {
                 <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-2">
                   <DetailRow label="Reason" value={selectedLog.details.originalRefundRequest.reason || selectedLog.details.originalRefundRequest.reasons} />
                   {selectedLog.details.originalRefundRequest.phoneNumber && <DetailRow label="Phone" value={selectedLog.details.originalRefundRequest.phoneNumber} icon={Phone} />}
-                  <DetailRow label="Requested At" value={selectedLog.details.originalRefundRequest.requestedAt ? new Date(selectedLog.details.originalRefundRequest.requestedAt).toLocaleString() : undefined} icon={Calendar} />
+                  <DetailRow label="Requested At" value={selectedLog.details.originalRefundRequest.requestedAt ? formatDateTime(selectedLog.details.originalRefundRequest.requestedAt) : undefined} icon={Calendar} />
                   <QrPreview url={selectedLog.details.originalRefundRequest.qrImage} onZoom={openLightbox} />
                 </div>
               </>
@@ -478,7 +479,7 @@ export default function RefundsPage() {
                 />
               )}
               <DetailRow label="Decided By" value={selectedLog.performedBy?.name} icon={User} />
-              <DetailRow label="Decided At" value={new Date(selectedLog.createdAt).toLocaleString()} icon={Calendar} />
+              <DetailRow label="Decided At" value={formatDateTime(selectedLog.createdAt)} icon={Calendar} />
             </div>
 
             <div className="flex justify-end pt-4 border-t border-slate-200">
@@ -687,7 +688,7 @@ export default function RefundsPage() {
                 <span className="text-slate-600 text-xs max-w-80 block whitespace-normal">{r.refund?.reason || r.refund?.reasons || "—"}</span>
               )},
               { key: "requestedAt", header: "Requested At", render: (r) => (
-                <span className="inline-flex items-center gap-1 text-slate-500 text-xs"><Calendar size={12} />{r.refund?.requestedAt ? new Date(r.refund.requestedAt).toLocaleDateString() : "—"}</span>
+                <span className="inline-flex items-center gap-1 text-slate-500 text-xs"><Calendar size={12} />{r.refund?.requestedAt ? formatShortDate(r.refund.requestedAt) : "—"}</span>
               )},
               { key: "actions", header: "", render: (r) => (
                 <div className="flex gap-1.5 justify-end">
@@ -741,7 +742,7 @@ export default function RefundsPage() {
                     <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
                     <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
                     <td className="px-5 py-5.5 text-sm text-slate-500">
-                      <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleDateString()}</span>
+                      <span className="inline-flex items-center gap-1"><Calendar size={12} />{formatShortDate(log.createdAt)}</span>
                     </td>
                     <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />
@@ -793,7 +794,7 @@ export default function RefundsPage() {
                     <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.originalRefundRequest?.reason || log.details?.originalRefundRequest?.reasons || "—"}</td>
                     <td className="px-5 py-5.5 text-lg text-slate-600 max-w-80 whitespace-normal">{log.details?.adminReason || "—"}</td>
                     <td className="px-5 py-5.5 text-sm text-slate-500">
-                      <span className="inline-flex items-center gap-1"><Calendar size={12} />{new Date(log.createdAt).toLocaleString()}</span>
+                      <span className="inline-flex items-center gap-1"><Calendar size={12} />{formatDateTime(log.createdAt)}</span>
                     </td>
                     <td className="px-5 py-5.5 text-right">
                       <ActionButton icon={Eye} label="View" onClick={() => setSelectedLog(log)} color="blue" />

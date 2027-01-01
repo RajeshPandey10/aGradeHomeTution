@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  BadgeCheck,
+  Check,
+  Copy,
+  PackageX,
   BellRing,
   BookOpen,
   CheckCircle,
@@ -33,6 +35,7 @@ import { ReturnDaysBadge } from "@/components/admin/post-payments/bits";
 import { useToast } from "@/hooks/useToast";
 import { getImageUrl } from "@/lib/image";
 import { labelFor } from "@/lib/enums";
+import { copyText, fbPostText } from "@/lib/fbPost";
 import { getErrorMessage } from "@/lib/errors";
 import { formatRs } from "@/lib/money";
 import { formatShortDate, formatTime } from "@/lib/nepalTime";
@@ -55,7 +58,7 @@ export type RequestAction =
   | "postPay"
   | "qrPay"
   | "vacate"
-  | "markFulfilled"
+  | "markUnsold"
   | "refund"
   | "edit"
   | "lockHistory"
@@ -97,6 +100,7 @@ const TONES = {
   violet: "bg-violet-600 text-white hover:bg-violet-700",
   teal: "bg-teal-600 text-white hover:bg-teal-700",
   orange: "bg-orange-600 text-white hover:bg-orange-700",
+  slate: "bg-slate-800 text-white hover:bg-slate-900",
   outline: "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50",
   danger: "border border-red-200 bg-white text-red-600 hover:bg-red-50",
 } as const;
@@ -136,7 +140,7 @@ function ActionItem({
 /**
  * A parent request and everything an admin can do with it. The list shows
  * only a View button per row; approve, booking review, post-pay, QR pay,
- * notify all teachers, vacant / fulfilled, refund, edit, lock history,
+ * notify all teachers, Unsold, Fb post, vacant, refund, edit, lock history,
  * notification logs and delete all live here.
  */
 export function RequestDetailModal({
@@ -159,10 +163,18 @@ export function RequestDetailModal({
   const { info: broadcastInfo } = useTeacherBroadcast(requestId, broadcastKey);
   const [dialog, setDialog] = useState<{ id: string; kind: "notify" | "stop" } | null>(null);
   const [broadcastBusy, setBroadcastBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  useEffect(() => setCopied(false), [requestId]);
 
   if (!request) return null;
   const r = request;
   const type = typeOf(r);
+  const external = r.assignedTeacher ? null : r.postPaymentInfo?.externalTeacher;
   const assignable = r.status === "pending" || r.status === "vacant";
   const refundable =
     r.status === "fulfilled" && (type === "prepaid" || type === "qr") && !!r.assignedTeacher && !hasPendingRefund(r);
@@ -178,6 +190,13 @@ export function RequestDetailModal({
         }`
       : "Counting teachers…";
   const closeDialog = () => setDialog(null);
+
+  const copyFbPost = async () => {
+    if (await copyText(fbPostText(r))) {
+      setCopied(true);
+      toast.success("Facebook post copied");
+    } else toast.error("The browser didn't allow copying");
+  };
 
   const startBroadcast = async () => {
     setBroadcastBusy(true);
@@ -247,7 +266,8 @@ export function RequestDetailModal({
                     onClick={() => setDialog({ id: r._id, kind: "notify" })}
                     disabled={busy || broadcastBusy || !broadcastInfo || broadcastRunning}
                   />
-                  <ActionItem icon={BadgeCheck} label="Fulfilled" hint="Closed outside the app (Unsold)" tone="emerald" onClick={act("markFulfilled")} disabled={busy} />
+                  <ActionItem icon={PackageX} label="Unsold" hint="The deal could not be closed, no revenue" tone="slate" onClick={act("markUnsold")} disabled={busy} />
+                  <ActionItem icon={copied ? Check : Copy} label="Fb post" hint={copied ? "Copied, ready to paste" : "Copy the text to the clipboard"} tone="outline" onClick={copyFbPost} />
                 </>
               )}
               {r.status === "fulfilled" && (
@@ -281,7 +301,7 @@ export function RequestDetailModal({
               {paymentStatusOf(r, today) && <PaymentStatusBadge r={r} today={today} />}
               {r.platformFeePercent != null && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
-                  <Percent size={12} /> {r.platformFeePercent}% fee
+                  <Percent size={12} /> {r.platformFeePercent}% commission{r.commissionPercent != null && " (set for this request)"}
                 </span>
               )}
               {r.createdAt && <span className="text-xs text-slate-400">Created {formatShortDate(r.createdAt)}, {formatTime(r.createdAt)}</span>}
@@ -406,6 +426,18 @@ export function RequestDetailModal({
               </>
             )}
 
+            {external && (
+              <>
+                <SectionHeader title="Assigned Teacher" />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <DetailRow label="Name" value={external.name} icon={User} />
+                  <DetailRow label="Phone" value={external.phone || "Not provided"} />
+                  <DetailRow label="Address" value={external.address} icon={MapPin} />
+                </div>
+                <p className="text-xs text-slate-500">Not registered in the app. Their documents are on the post payment.</p>
+              </>
+            )}
+
             {r.status === "fulfilled" && type === "postpaid" && (
               <>
                 <SectionHeader title="Post Payment" />
@@ -434,13 +466,12 @@ export function RequestDetailModal({
 
             {r.status === "fulfilled" && type === "unsold" && r.manualFulfillment && (
               <>
-                <SectionHeader title="Fulfilled outside the app (Unsold)" />
+                <SectionHeader title="Unsold" />
                 <div className="grid grid-cols-1 gap-3 rounded-lg border border-stone-200 bg-stone-50 p-4 sm:grid-cols-3">
                   <DetailRow label="Reason" value={r.manualFulfillment.reason} />
-                  <DetailRow
-                    label="Revenue collected"
-                    value={r.manualFulfillment.revenueCollected ? formatRs(r.manualFulfillment.amount) : "No"}
-                  />
+                  {r.manualFulfillment.revenueCollected && (
+                    <DetailRow label="Revenue collected" value={formatRs(r.manualFulfillment.amount)} />
+                  )}
                   <DetailRow
                     label="Marked"
                     value={r.manualFulfillment.at ? `${formatShortDate(r.manualFulfillment.at)}, ${formatTime(r.manualFulfillment.at)}${typeof r.manualFulfillment.by === "object" && r.manualFulfillment.by?.name ? ` · ${r.manualFulfillment.by.name}` : ""}` : undefined}

@@ -1,5 +1,6 @@
 "use client";
 
+import { BsDateInput } from "@/components/admin/BsDateInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarDays, Eye, FileText, ExternalLink, QrCode, RotateCcw, Smartphone } from "lucide-react";
@@ -280,16 +281,9 @@ export default function PaymentsPage() {
         title="Pre Payments"
         subtitle="Tuitions teachers paid for up front — in the app or by QR"
         action={
-          <label className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-600">
-            <CalendarDays size={15} />
-            <span className="hidden sm:inline">{day ? "Payment day" : "All days"}</span>
-            <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} aria-label="Payment day" className="bg-transparent focus:outline-none" />
-            {day && (
-              <button type="button" onClick={() => setDay("")} className="cursor-pointer text-xs font-medium text-blue-600 hover:underline">
-                Clear
-              </button>
-            )}
-          </label>
+          <span className="w-44">
+            <BsDateInput value={day} max={today} onChange={(v) => setDay(v)} aria-label="Payment day" placeholder="All days" clearable />
+          </span>
         }
       />
 

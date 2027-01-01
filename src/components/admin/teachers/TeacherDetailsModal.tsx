@@ -2,22 +2,27 @@
 
 import { useEffect, useState } from "react";
 import {
-  ArrowLeft,
   BadgeCheck,
   CircleSlash,
-  ExternalLink,
   FileText,
   History,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   RotateCcw,
+  Tags,
+  Trash2,
   UserRound,
   Wallet,
 } from "lucide-react";
 import { Modal } from "@/components/admin/Modal";
-import PdfViewer from "@/components/admin/pdf-viewer";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
+import { DocumentView } from "@/components/admin/DocumentView";
+import { LabelTags, useLabelLists } from "@/components/admin/labels/LabelFields";
+import { TeacherLabelsModal } from "@/components/admin/labels/TeacherLabelsModal";
 import { EmptyState, Loading, StatusBadge, TeacherAvatar } from "@/components/admin/UI";
+import { useToast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 import { getImageUrl } from "@/lib/image";
 import { labelFor } from "@/lib/enums";
@@ -29,6 +34,7 @@ import {
   type TeacherTuition,
   type TuitionOutcome,
 } from "@/services/teacherService";
+import { TeacherEditModal } from "./TeacherEditModal";
 
 const OUTCOME_LABELS: Record<TuitionOutcome, string> = {
   active: "Teaching now",
@@ -53,8 +59,6 @@ const OUTCOME_STATUS: Record<TuitionOutcome, string> = {
   dropped: "dropped",
   deleted: "deleted",
 };
-
-const isImage = (url: string) => /\.(jpe?g|png|gif|webp)(\?|$)/i.test(url);
 
 function Info({ label, value }: { label: string; value?: React.ReactNode }) {
   if (value === undefined || value === null || value === "") return null;
@@ -140,12 +144,19 @@ export function TeacherDetailsModal({
   userId,
   onClose,
   startWithHistory = false,
+  onChanged,
 }: {
   /** The teacher's user id; null closes the modal. */
   userId: string | null;
   onClose: () => void;
   startWithHistory?: boolean;
+  /** After the teacher is edited, labelled or deleted. */
+  onChanged?: () => void;
 }) {
+  const toast = useToast();
+  const { lists } = useLabelLists(!!userId);
+  const [dialog, setDialog] = useState<"edit" | "labels" | "delete" | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [data, setData] = useState<TeacherHistoryResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<"profile" | "history">("profile");
@@ -157,6 +168,7 @@ export function TeacherDetailsModal({
     setData(null);
     setError(null);
     setDoc(null);
+    setDialog(null);
     setView(startWithHistory ? "history" : "profile");
     teacherService
       .history(userId)
@@ -172,8 +184,28 @@ export function TeacherDetailsModal({
   const name = profile?.name || teacher?.name || "Teacher";
   const phone = profile?.phone || teacher?.phoneNumber;
   const s = data?.stats;
+  const patchProfile = (patch: Partial<NonNullable<TeacherHistoryResponse["profile"]>>) => {
+    setData((d) => (d?.profile ? { ...d, profile: { ...d.profile, ...patch } } : d));
+    onChanged?.();
+  };
+  const remove = async () => {
+    if (!profile) return;
+    setDeleting(true);
+    try {
+      await teacherService.delete(profile._id);
+      toast.success("Teacher deleted");
+      onChanged?.();
+      onClose();
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Failed to delete teacher"));
+    } finally {
+      setDeleting(false);
+      setDialog(null);
+    }
+  };
 
   return (
+    <>
     <Modal
       open={!!userId}
       onClose={onClose}
@@ -185,22 +217,7 @@ export function TeacherDetailsModal({
       ) : !data ? (
         <Loading />
       ) : doc ? (
-        <div>
-          <div className="mb-3 flex items-center justify-between border-b border-slate-200 pb-3">
-            <button type="button" onClick={() => setDoc(null)} className="inline-flex cursor-pointer items-center gap-1 text-sm text-slate-600 hover:text-slate-900">
-              <ArrowLeft size={16} /> Back
-            </button>
-            <a href={getImageUrl(doc)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline">
-              <ExternalLink size={14} /> Open in new tab
-            </a>
-          </div>
-          {isImage(doc) ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={getImageUrl(doc)} alt="Teacher document" className="mx-auto max-h-[70vh] max-w-full rounded-lg object-contain" />
-          ) : (
-            <PdfViewer url={doc} />
-          )}
-        </div>
+        <DocumentView url={doc} onBack={() => setDoc(null)} />
       ) : (
         <div className="space-y-5 text-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -228,7 +245,21 @@ export function TeacherDetailsModal({
                 {teacher?.createdAt && <span className="text-xs text-slate-400">Joined {formatShortDate(teacher.createdAt)}</span>}
               </div>
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {profile &&
+                [
+                  { label: "Edit", icon: Pencil, open: "edit" as const },
+                  { label: "Labels", icon: Tags, open: "labels" as const },
+                ].map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => setDialog(b.open)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <b.icon size={15} /> {b.label}
+                  </button>
+                ))}
               <button
                 type="button"
                 onClick={() => setView(view === "history" ? "profile" : "history")}
@@ -294,6 +325,22 @@ export function TeacherDetailsModal({
                   ))}
                 </div>
               )}
+              {profile && (
+                <div>
+                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">Labels (admins only)</p>
+                  <LabelTags labels={profile.labels} lists={lists} />
+                  {!profile.labels && <span className="text-sm text-slate-400">No labels yet</span>}
+                </div>
+              )}
+              {profile && onChanged && (
+                <button
+                  type="button"
+                  onClick={() => setDialog("delete")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50"
+                >
+                  <Trash2 size={15} /> Delete teacher
+                </button>
+              )}
               {!profile && <p className="text-slate-500">This teacher hasn&apos;t submitted a profile.</p>}
             </>
           ) : (
@@ -315,5 +362,26 @@ export function TeacherDetailsModal({
         </div>
       )}
     </Modal>
+    <TeacherEditModal
+      teacher={dialog === "edit" && profile ? profile : null}
+      onClose={() => setDialog(null)}
+      onSaved={({ user: _user, ...saved }) => patchProfile(saved)}
+    />
+    <TeacherLabelsModal
+      teacher={dialog === "labels" && profile ? profile : null}
+      onClose={() => setDialog(null)}
+      onSaved={(labels) => patchProfile({ labels })}
+    />
+    <ConfirmDialog
+      open={dialog === "delete"}
+      onClose={() => !deleting && setDialog(null)}
+      onConfirm={remove}
+      title="Delete Teacher"
+      message={`Delete "${name}"? Their profile, account and all associated data are removed for good.`}
+      confirmLabel="Delete"
+      confirmColor="red"
+      loading={deleting}
+    />
+    </>
   );
 }

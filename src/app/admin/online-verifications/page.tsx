@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime, formatShortDate } from "@/lib/nepalTime";
 import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle,
@@ -261,9 +262,9 @@ export default function OnlineVerificationsPage() {
             </Field>
             {selected.onlineTeaching?.submittedAt && (
               <p className="text-xs text-slate-400">
-                Submitted {new Date(selected.onlineTeaching.submittedAt).toLocaleString()}
+                Submitted {formatDateTime(selected.onlineTeaching.submittedAt)}
                 {selected.onlineTeaching.reviewedAt &&
-                  ` · Reviewed ${new Date(selected.onlineTeaching.reviewedAt).toLocaleString()}`}
+                  ` · Reviewed ${formatDateTime(selected.onlineTeaching.reviewedAt)}`}
               </p>
             )}
 
@@ -410,7 +411,7 @@ export default function OnlineVerificationsPage() {
               render: (p) => (
                 <span className="text-slate-500 text-xs">
                   {p.onlineTeaching?.submittedAt
-                    ? new Date(p.onlineTeaching.submittedAt).toLocaleDateString()
+                    ? formatShortDate(p.onlineTeaching.submittedAt)
                     : "—"}
                 </span>
               ),

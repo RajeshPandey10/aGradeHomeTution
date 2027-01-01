@@ -1,5 +1,6 @@
 "use client";
 
+import { BsDateTimeInput } from "@/components/admin/BsDateInput";
 import { useEffect, useState, useCallback } from "react";
 import { Plus, Pencil, Trash2, Loader2, X } from "lucide-react";
 import { couponService, Coupon } from "@/services/couponService";
@@ -335,15 +336,7 @@ export default function CouponsPage() {
                     Expires At{" "}
                     <span className="text-slate-400">(optional)</span>
                   </label>
-                  <input
-                    type="datetime-local"
-                    value={form.expiresAt}
-                    onChange={(e) =>
-                      setForm({ ...form, expiresAt: e.target.value })
-                    }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    disabled={saving}
-                  />
+                  <BsDateTimeInput className="flex-1" value={form.expiresAt} onChange={(expiresAt) => setForm({ ...form, expiresAt })} disabled={saving} clearable />
                   {errors.expiresAt ? (
                     <p className="mt-1 text-xs text-red-600">{errors.expiresAt}</p>
                   ) : form.expiresAt ? (

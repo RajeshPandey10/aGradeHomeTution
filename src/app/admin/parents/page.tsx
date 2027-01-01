@@ -1,5 +1,6 @@
 "use client";
 
+import { formatShortDate } from "@/lib/nepalTime";
 import { useEffect, useState, useCallback } from "react";
 import api from "@/lib/axios";
 import { Mail, Phone, Calendar } from "lucide-react";
@@ -65,7 +66,7 @@ export default function ParentsPage() {
             )},
             { key: "verified", header: "Verified", render: (p) => <StatusBadge status={p.isVerified ? "verified" : "pending"} label={p.isVerified ? "Verified" : "Not verified"} /> },
             { key: "joined", header: "Joined", render: (p) => (
-              <span className="inline-flex items-center gap-1.5 text-slate-500"><Calendar size={14} />{new Date(p.createdAt).toLocaleDateString()}</span>
+              <span className="inline-flex items-center gap-1.5 text-slate-500"><Calendar size={14} />{formatShortDate(p.createdAt)}</span>
             )},
           ]}
           data={filtered}

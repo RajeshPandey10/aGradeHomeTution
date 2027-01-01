@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { FileText, Loader2, Paperclip, Upload, X } from "lucide-react";
 import { shrinkImageForUpload } from "@/lib/compressImage";
 
-const MAX_BYTES = 15 * 1024 * 1024;
-const ACCEPT = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
-const ALLOWED = /\.(pdf|jpe?g|png)$/i;
+const KINDS = {
+  any: { accept: ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png", name: /\.(pdf|jpe?g|png)$/i, type: /^(application\/pdf|image\/(jpeg|png))$/, text: "PDF, JPG or PNG" },
+  image: { accept: ".jpg,.jpeg,.png,image/jpeg,image/png", name: /\.(jpe?g|png)$/i, type: /^image\/(jpeg|png)$/, text: "JPG or PNG" },
+} as const;
 
 const sizeLabel = (bytes: number) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -23,6 +24,8 @@ export function AgreementDrop({
   invalid,
   disabled,
   noun = "agreement",
+  maxMb = 15,
+  imagesOnly = false,
 }: {
   file: File | null;
   onChange: (file: File | null) => void;
@@ -32,7 +35,10 @@ export function AgreementDrop({
   disabled?: boolean;
   /** What the file is, for the prompt text ("agreement", "payment screenshot"). */
   noun?: string;
+  maxMb?: number;
+  imagesOnly?: boolean;
 }) {
+  const kind = KINDS[imagesOnly ? "image" : "any"];
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -53,15 +59,15 @@ export function AgreementDrop({
   const accept = async (picked: File | undefined) => {
     setError(null);
     if (!picked) return;
-    if (!ALLOWED.test(picked.name) && !/^(application\/pdf|image\/(jpeg|png))$/.test(picked.type)) {
-      setError("Only PDF, JPG, JPEG or PNG files.");
+    if (!kind.name.test(picked.name) && !kind.type.test(picked.type)) {
+      setError(`Only ${kind.text} files.`);
       return;
     }
     setPreparing(true);
     const ready = await shrinkImageForUpload(picked);
     setPreparing(false);
-    if (ready.size > MAX_BYTES) {
-      setError(`That file is ${sizeLabel(ready.size)}. The limit is 15 MB.`);
+    if (ready.size > maxMb * 1024 * 1024) {
+      setError(`That file is ${sizeLabel(ready.size)}. The limit is ${maxMb} MB.`);
       return;
     }
     setSavedBytes(Math.max(0, picked.size - ready.size));
@@ -131,7 +137,7 @@ export function AgreementDrop({
         <span className="text-sm font-medium text-slate-700">
           {preparing ? "Preparing file…" : currentName ? `Drop a new file to replace the ${noun}` : `Drop the ${noun} here, or click to choose`}
         </span>
-        <span className="text-xs text-slate-500">PDF, JPG, JPEG or PNG · up to 15 MB</span>
+        <span className="text-xs text-slate-500">{kind.text} · up to {maxMb} MB</span>
       </button>
       {currentName && (
         <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-slate-500">
@@ -142,7 +148,7 @@ export function AgreementDrop({
       <input
         ref={inputRef}
         type="file"
-        accept={ACCEPT}
+        accept={kind.accept}
         className="hidden"
         onChange={(e) => {
           void accept(e.target.files?.[0]);

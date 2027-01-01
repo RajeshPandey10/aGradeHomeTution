@@ -26,6 +26,9 @@ import {
   TrendingUp,
   FileDown,
   Smartphone,
+  PhoneCall,
+  Image as ImageIcon,
+  Tags,
   X,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
@@ -42,6 +45,7 @@ const navItems = [
     label: "Teacher Requests",
     icon: ClipboardCheck,
   },
+  { href: "/admin/labels", label: "Labels", icon: Tags },
   {
     href: "/admin/online-verifications",
     label: "Online Verifications",
@@ -52,7 +56,9 @@ const navItems = [
     label: "Parent Requests",
     icon: ClipboardList,
   },
+  { href: "/admin/follow-ups", label: "Follow Up", icon: PhoneCall },
   { href: "/admin/map", label: "Map", icon: MapIcon },
+  { href: "/admin/facebook-post", label: "Facebook Post", icon: ImageIcon },
   { href: "/admin/post-payments", label: "Post Payments", icon: HandCoins },
   { href: "/admin/refunds", label: "Refunds", icon: RotateCcw },
   { href: "/admin/payments", label: "Pre Payments", icon: CreditCard },

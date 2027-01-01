@@ -1,5 +1,6 @@
 "use client";
 
+import { formatShortDate } from "@/lib/nepalTime";
 import { useEffect, useState } from "react";
 import { BookOpen, Clock, DollarSign, MapPin, Percent, User } from "lucide-react";
 import { Modal } from "@/components/admin/Modal";
@@ -69,7 +70,7 @@ export function RequestQuickView({ requestId, onClose }: { requestId: string | n
                 <Percent size={12} /> {request.platformFeePercent}% fee
               </span>
             )}
-            {request.createdAt && <span className="text-xs text-slate-400">Created {new Date(request.createdAt).toLocaleDateString()}</span>}
+            {request.createdAt && <span className="text-xs text-slate-400">Created {formatShortDate(request.createdAt)}</span>}
           </div>
 
           <Section title="Tuition Details" />

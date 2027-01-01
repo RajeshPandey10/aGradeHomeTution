@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import L from "leaflet";
 import { MapContainer, Marker, Popup, Rectangle, TileLayer, Tooltip, ZoomControl, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import type { ParentProfile } from "@/services/parentService";
-import { labelFor } from "@/lib/enums";
+import { copyText, fbPostText, vacancyRows } from "@/lib/fbPost";
 import { VALLEY_BOUNDS, VALLEY_CENTER } from "./valley";
 
 // A red map pin drawn in SVG (no image assets to configure)
@@ -21,56 +22,40 @@ const redPin = L.divIcon({
   popupAnchor: [0, -36],
 });
 
-/** "kadaghari, birendra chowk" — the first two parts of the address. */
-const shortLocation = (location?: string) =>
-  String(location || "")
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .slice(0, 2)
-    .join(", ") || "—";
-
-/** "10 (NEB)", one per student. */
-const gradeText = (r: ParentProfile) => {
-  const count = Math.max(r.grade?.length || 0, r.board?.length || 0);
-  const parts: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const b = r.board?.[i];
-    const board = b === "other" ? r.specificBoard?.[i] || "Other" : b ? labelFor("board", b) : "";
-    const grade = r.grade?.[i] || "";
-    if (grade || board) parts.push(board ? `${grade || "—"} (${board})` : grade);
-  }
-  return parts.join(", ") || "—";
-};
-
-const timeText = (r: ParentProfile) =>
-  (r.timeSlots || []).map((s) => `${s.start}-${s.end}`).join(" and ") || "—";
-
-const salaryText = (salary?: string) => {
-  const s = String(salary || "").trim();
-  if (!s) return "—";
-  return /^\d[\d,.]*$/.test(s) ? `Rs. ${s} per month` : s;
-};
-
-const subjectsText = (r: ParentProfile) => (r.subjects || []).filter(Boolean).join(", ") || "—";
-
 function Details({ r }: { r: ParentProfile }) {
-  const rows: [string, string][] = [
-    ["location", shortLocation(r.location)],
-    ["Teacher Preferred", labelFor("teacherGender", r.teacherGender) || "Any"],
-    ["Grade", gradeText(r)],
-    ["Time", timeText(r)],
-    ["Salary", salaryText(r.salary)],
-    ["Subjects", subjectsText(r)],
-  ];
   return (
     <div className="min-w-56 max-w-72 space-y-0.5 text-[13px] leading-snug text-slate-800">
-      {rows.map(([label, value]) => (
+      <p className="font-semibold">Home Tutor Required:</p>
+      {vacancyRows(r).map(([label, value]) => (
         <p key={label} className="whitespace-normal">
           <span className="font-semibold">{label}:</span> {value}
         </p>
       ))}
     </div>
+  );
+}
+
+/** Copies the vacancy's Facebook post: an icon that turns into a tick. */
+function CopyPost({ r }: { r: ParentProfile }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const Icon = copied ? Check : Copy;
+  return (
+    <button
+      type="button"
+      title={copied ? "Copied" : "Copy for Facebook"}
+      aria-label={copied ? "Copied" : "Copy for Facebook"}
+      onClick={async () => setCopied(await copyText(fbPostText(r)))}
+      className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
+        copied ? "border-emerald-300 bg-emerald-50 text-emerald-700" : "border-slate-300 text-slate-600 hover:bg-slate-50"
+      }`}
+    >
+      <Icon size={15} />
+    </button>
   );
 }
 
@@ -141,13 +126,16 @@ export default function VacancyMap({
           </Tooltip>
           <Popup>
             <Details r={r} />
+            <div className="mt-2 flex items-center gap-2">
             <button
               type="button"
               onClick={() => onOpen(r)}
-              className="mt-2 w-full cursor-pointer rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              className="h-8 flex-1 cursor-pointer rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
             >
               Open request
             </button>
+            <CopyPost r={r} />
+            </div>
           </Popup>
         </Marker>
       ))}

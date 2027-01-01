@@ -14,12 +14,11 @@ export interface Column<T> {
   sticky?: "left" | "right";
 }
 
-// A pinned column sits over the ones scrolling under it: same background as
-// its row, and a soft edge on the scrolling side.
-const STICKY_EDGE = {
-  left: "left-0 shadow-[6px_0_8px_-6px_rgba(15,23,42,0.18)]",
-  right: "right-0 shadow-[-6px_0_8px_-6px_rgba(15,23,42,0.18)]",
-} as const;
+// A pinned column sits over the ones scrolling under it, on its row's own
+// background, with no line or shadow between them.
+const STICKY_EDGE = { left: "left-0", right: "right-0" } as const;
+
+export { PageHeader } from "./PageHeader";
 
 /** The nearest ancestor that scrolls vertically (the admin <main>), if any. */
 function scrollParent(el: HTMLElement): HTMLElement | null {
@@ -62,7 +61,7 @@ function useFillHeight(enabled: boolean, key: unknown) {
  * padding (long values are cut with an ellipsis and shown in full on hover
  * where the cell sets a title). The table scrolls sideways (and, with
  * `maxHeight`, up and down under a header that stays in view) with
- * scrollbars that are always shown.
+ * scrollbars that are never drawn.
  */
 export function DataTable<T extends { _id: string }>({
   columns,
@@ -81,8 +80,8 @@ export function DataTable<T extends { _id: string }>({
   /**
    * Caps the table's height: a CSS length (e.g. "calc(100dvh - 11rem)"), or
    * "fill" to reach the bottom of the screen from where the table starts.
-   * Longer tables scroll inside, which keeps the sideways scrollbar on
-   * screen.
+   * Longer tables scroll inside, under a
+   * header that stays in view.
    */
   maxHeight?: string;
 }) {
@@ -99,7 +98,7 @@ export function DataTable<T extends { _id: string }>({
       ref={fill.ref}
       // `isolate` keeps the pinned header's and columns' z-index inside the
       // table, so menus from the navbar or toolbar still open above it
-      className="scrollbar-visible isolate overflow-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white"
+      className="scrollbar-none isolate overflow-auto overscroll-x-contain rounded-xl border border-slate-200 bg-white"
       style={capped ? { maxHeight: capped } : undefined}
     >
       <table className="table-text w-full border-separate border-spacing-0" style={{ minWidth }}>
@@ -151,6 +150,7 @@ export const StatCard = memo(function StatCard({
   color,
   bg,
   description,
+  tooltip,
   hint,
   href,
 }: {
@@ -161,13 +161,15 @@ export const StatCard = memo(function StatCard({
   bg: string;
   /** Plain-words explanation of what the number counts. */
   description?: string;
+  /** The same explanation, only shown on hover. */
+  tooltip?: string;
   /** Something that needs attention, shown highlighted under the description. */
   hint?: string;
   /** Makes the whole card a link to the page behind the number. */
   href?: string;
 }) {
   const body = (
-    <div className="flex items-start justify-between gap-3">
+    <div className="flex items-start justify-between gap-3" title={tooltip}>
       <div className="min-w-0">
         <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">{label}</p>
         <p className="text-2xl font-bold text-slate-900 mt-1">{value}</p>
@@ -186,25 +188,5 @@ export const StatCard = memo(function StatCard({
     </Link>
   ) : (
     <div className={`${cardClass} hover:shadow-sm`}>{body}</div>
-  );
-});
-
-export const PageHeader = memo(function PageHeader({
-  title,
-  subtitle,
-  action,
-}: {
-  title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-2">
-      <div>
-        <h1 className="text-lg sm:text-xl font-bold text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
-      </div>
-      {action && <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">{action}</div>}
-    </div>
   );
 });

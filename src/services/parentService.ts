@@ -24,6 +24,22 @@ export type UserRef =
 export const populatedUser = (ref?: UserRef) =>
   ref && typeof ref === "object" ? ref : undefined;
 
+export interface StoredFile {
+  url: string;
+  originalName?: string | null;
+  mimeType?: string | null;
+  size?: number;
+}
+
+/** A teacher an admin entered by hand on a post payment: not registered in the app. */
+export interface ExternalTeacher {
+  name: string;
+  phone?: string | null;
+  address?: string | null;
+  cv?: StoredFile | null;
+  identification?: StoredFile[];
+}
+
 export interface ParentProfile {
   _id: string;
   /** Vacancy number, shown as "#AHT-12" (lib/vacancy.ts) */
@@ -78,7 +94,14 @@ export interface ParentProfile {
   assignedTeacher?: { _id: string; name: string; email: string; phoneNumber?: string };
   /** The teacher holding the request: applying (ongoing), or paid and awaiting review (under_review). */
   lockedBy?: { _id: string; name: string; email: string; phoneNumber?: string };
+  /** The fee that applies now: this request's own, or the standard for its duration. */
   platformFeePercent?: number;
+  /** The teacher's commission set for this request by an admin; null = the standard one. */
+  commissionPercent?: number | null;
+  /** The standard fee for the request's duration. */
+  standardFeePercent?: number;
+  /** When it was fulfilled (payment accepted, post-pay recorded or marked unsold). */
+  fulfilledAt?: string | null;
   /** How a fulfilled request was paid for; null/missing on older ones (prepaid). */
   fulfillmentType?: FulfillmentType | null;
   /** A QR payment an admin recorded (fulfillmentType "qr"); the amount is in paymentSlip. */
@@ -115,6 +138,8 @@ export interface ParentProfile {
     pending: number;
     badDebt: number;
     daysLeft: number | null;
+    /** The teacher, when they have no account in the app. */
+    externalTeacher?: ExternalTeacher | null;
   } | null;
   payment?: {
     grossAmount: number;
@@ -311,7 +336,7 @@ export interface CreateParentRequestPayload {
   timeSlots: { start: string; end: string }[];
   salary: string;
   requirements?: string;
-  /** Required in the panel's New Request form; only admins ever see it. */
+  /** Optional; only admins ever see it. */
   adminNote?: string;
 }
 
@@ -352,7 +377,13 @@ export const parentService = {
     handleRequest<ParentProfile & { deleted?: boolean }>(() => api.post(`/api/admin/parent-requests/${id}/reject-refund`, { reason, resolution })),
 
   /** Only the fields a parent could enter; status, payment and refund have their own endpoints. */
-  update: (id: string, data: Partial<Omit<CreateParentRequestPayload, "parentId">>) =>
+  update: (
+    id: string,
+    data: Partial<Omit<CreateParentRequestPayload, "parentId">> & {
+      /** The teacher's commission for this request; null = the standard one. */
+      commissionPercent?: number | null;
+    },
+  ) =>
     handleRequest<ParentProfile>(() => api.put(`/api/parent/parent-request/${id}`, data)),
 
   delete: (id: string) =>
@@ -382,9 +413,11 @@ export const parentService = {
   vacate: (id: string, reason?: string) =>
     handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/vacate`, { reason })),
 
-  /** Vacant → fulfilled outside the app ("unsold"), with any revenue collected. */
-  markFulfilled: (id: string, body: { reason: string; revenueCollected: boolean; amount?: number | string }) =>
-    handleRequest<ParentProfile>(() => api.post(`/api/admin/parent-requests/${id}/mark-fulfilled`, body)),
+  /** Vacant → closed as "unsold": the deal could not be made and no revenue was collected. */
+  markUnsold: (id: string, body: { reason: string }) =>
+    handleRequest<ParentProfile>(() =>
+      api.post(`/api/admin/parent-requests/${id}/mark-fulfilled`, { ...body, revenueCollected: false }),
+    ),
 
   /** Devices reached, failures, reads and teacher interactions for one request's notifications. */
   notificationLogs: (id: string) =>

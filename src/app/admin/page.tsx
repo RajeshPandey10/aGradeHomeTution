@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import { isAxiosError } from "axios";
 import api from "@/lib/axios";
 import {
@@ -21,8 +22,13 @@ import { useToast } from "@/hooks/useToast";
 import { StatCard, PageHeader } from "@/components/admin/DataTable";
 import type { ParentAccount, ParentProfile } from "@/services/parentService";
 import type { TeacherProfile } from "@/services/teacherService";
-import { revenueService } from "@/services/revenueService";
+import { revenueService, type DailyFigures } from "@/services/revenueService";
+import { BsDateInput } from "@/components/admin/BsDateInput";
+import { DailyTable } from "@/components/admin/DailyTable";
 import { getErrorMessage } from "@/lib/errors";
+import { shiftDay, todayKey, useToday } from "@/lib/nepalTime";
+
+const DATE_FIELD = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700";
 
 type StatKey =
   | "parents"
@@ -164,61 +170,20 @@ interface TeachersResponse {
   withoutProfileCount?: number;
 }
 
-interface ActivityDay {
-  date: string;
-  parentRequests: number;
-  teacherRequests: number;
-  payments: number;
-  revenue: number;
-}
-const formatLocalDate = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
-
-const dateKey = (value: string | undefined) => {
-  if (!value) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : formatLocalDate(date);
-};
-
-const getDateRange = (from: string, to: string) => {
-  const dates: string[] = [];
-  const cursor = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`);
-  while (cursor <= end) {
-    dates.push(formatLocalDate(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return dates;
-};
-
 export default function AdminDashboard() {
   const { isAuthenticated, initialize } = useAuthStore();
   const toast = useToast();
-  const today = new Date();
-  const [fromDate, setFromDate] = useState(() => {
-    const date = new Date();
-    date.setDate(date.getDate() - 6);
-    return formatLocalDate(date);
-  });
-  const [toDate, setToDate] = useState(formatLocalDate(today));
-  const [dailySummary, setDailySummary] = useState({
-    parentRequests: 0,
-    teacherRequests: 0,
-    fulfilled: 0,
-    revenue: 0,
-  });
-  const [activityDays, setActivityDays] = useState<ActivityDay[]>([]);
+  const today = useToday();
+  const [fromDate, setFromDate] = useState(() => shiftDay(todayKey(), 6));
+  const [toDate, setToDate] = useState(todayKey);
+  const [days, setDays] = useState<DailyFigures[]>([]);
   const [stats, setStats] = useState(EMPTY_STATS);
   const [teachersWithoutCv, setTeachersWithoutCv] = useState(0);
   const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
 
   const fetchStats = useCallback(async () => {
     try {
-      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes, revenueRes] =
+      const [parentsRes, teachersRes, teacherReqsRes, parentReqsRes, revenueRes, dailyRes] =
         await Promise.all([
           api.get<{ data: ParentAccount[] }>("/api/admin/parents"),
           api.get<TeachersResponse>("/api/admin/teachers"),
@@ -226,10 +191,12 @@ export default function AdminDashboard() {
           api.get<{ data: ParentProfile[] }>("/api/admin/parent-requests"),
           // Money comes from the revenue ledger, so it stays right after a
           // request is refunded, made vacant or deleted
-          revenueService.overview({ from: fromDate, to: toDate, granularity: "day" }),
+          revenueService.overview({ from: toDate, to: toDate, granularity: "day" }),
+          revenueService.daily({ from: fromDate, to: toDate }),
         ]);
       const revenue = revenueRes.data;
-      const revenueByDay = new Map(revenue.series.map((p) => [p.key, p]));
+      // Latest day first
+      setDays([...dailyRes.data].reverse());
 
       const pendingTeachers =
         teacherReqsRes.data.data?.filter((t) => t.status === "in_review")
@@ -239,40 +206,6 @@ export default function AdminDashboard() {
           .length || 0;
       const parentReqs = parentReqsRes.data.data || [];
       const fulfilledReqs = parentReqs.filter((r) => r.status === "fulfilled");
-      const isInRange = (value: string | undefined) => {
-        const date = dateKey(value);
-        return date >= fromDate && date <= toDate;
-      };
-      const periodRequests = parentReqs.filter((r) =>
-        isInRange(r.createdAt),
-      );
-      const dayTeacherRequests = (teacherReqsRes.data.data || []).filter(
-        (t) => isInRange(t.createdAt),
-      );
-      setDailySummary({
-        parentRequests: periodRequests.length,
-        teacherRequests: dayTeacherRequests.length,
-        fulfilled: revenue.totals.deals,
-        revenue: revenue.totals.net,
-      });
-
-      const activity = getDateRange(fromDate, toDate).map((date) => {
-        const parentRequests = parentReqs.filter(
-          (request) => dateKey(request.createdAt) === date,
-        ).length;
-        const teacherRequests = (teacherReqsRes.data.data || []).filter(
-          (request) => dateKey(request.createdAt) === date,
-        ).length;
-        const point = revenueByDay.get(date);
-        return {
-          date,
-          parentRequests,
-          teacherRequests,
-          payments: point?.deals || 0,
-          revenue: point?.net || 0,
-        };
-      });
-      setActivityDays(activity);
       setStats({
         parents: parentsRes.data.data?.length || 0,
         teachersSignedUp: teachersRes.data.accountCount ?? 0,
@@ -339,73 +272,12 @@ export default function AdminDashboard() {
     <div>
       <PageHeader title="Dashboard" subtitle="Overview of your platform" />
 
-      <div className="mb-6 rounded-xl border border-slate-200 bg-white p-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="font-semibold text-slate-900">Report period</h2>
-            <p className="text-sm text-slate-500">
-              Filter requests and payment activity by date
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              const date = new Date();
-              date.setDate(date.getDate() - 6);
-              setFromDate(formatLocalDate(date));
-              setToDate(formatLocalDate(new Date()));
-            }}
-            className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 cursor-pointer"
-          >
-            This week
-          </button>
-        </div>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor="dashboard-from"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500"
-            >
-              From
-            </label>
-            <input
-              id="dashboard-from"
-              type="date"
-              value={fromDate}
-              max={toDate}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="dashboard-to"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500"
-            >
-              To
-            </label>
-            <input
-              id="dashboard-to"
-              type="date"
-              min={fromDate}
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-        {fromDate > toDate && (
-          <p className="mt-2 text-sm text-red-600">
-            The From date must be before the To date.
-          </p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-        {STAT_CARDS.map(({ key, format, ...card }) => (
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+        {STAT_CARDS.map(({ key, format, description, ...card }) => (
           <StatCard
             key={key}
             {...card}
+            tooltip={description}
             value={format ? format(stats[key]) : stats[key]}
             hint={
               key === "teachersSignedUp" && teachersWithoutCv > 0
@@ -416,120 +288,18 @@ export default function AdminDashboard() {
         ))}
       </div>
 
-      <div className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
-          <div>
-            <h2 className="font-semibold text-slate-900">Period Activity</h2>
-            <p className="text-sm text-slate-500">
-              Requests and payments between {fromDate} and {toDate}
-            </p>
-          </div>
+      <section aria-label="Day by day" className="mt-6">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto font-semibold text-slate-900">Day by day</h2>
+          <BsDateInput aria-label="From" className={DATE_FIELD} value={fromDate} max={toDate} onChange={setFromDate} />
+          <span className="text-sm text-slate-500">to</span>
+          <BsDateInput aria-label="To" className={DATE_FIELD} value={toDate} min={fromDate} max={today} onChange={setToDate} />
+          <Link href="/admin/monthly" className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
+            More
+          </Link>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              label: "Parent Requests",
-              value: dailySummary.parentRequests,
-              color: "text-rose-600",
-            },
-            {
-              label: "Teacher Requests",
-              value: dailySummary.teacherRequests,
-              color: "text-amber-600",
-            },
-            {
-              label: "Deals closed",
-              value: dailySummary.fulfilled,
-              color: "text-blue-600",
-            },
-            {
-              label: "Net Revenue",
-              value: `Rs. ${dailySummary.revenue.toLocaleString()}`,
-              color: "text-emerald-600",
-            },
-          ].map((item) => (
-            <div
-              key={item.label}
-              className="bg-white rounded-xl border border-slate-200 p-5"
-            >
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                {item.label}
-              </p>
-              <p className={`text-2xl font-bold mt-1 ${item.color}`}>
-                {item.value}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-8 rounded-xl border border-slate-200 bg-white overflow-hidden">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h2 className="font-semibold text-slate-900">Daily Activity Log</h2>
-          <p className="mt-0.5 text-sm text-slate-500">
-            A complete record for each day in the selected period
-          </p>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="table-text w-full min-w-180">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/60">
-                {[
-                  "Date",
-                  "Parent Requests",
-                  "Teacher Requests",
-                  "Deals",
-                  "Net Revenue",
-                  "Total Activity",
-                ].map((heading) => (
-                  <th
-                    key={heading}
-                    className="px-5 py-4.5 text-left text-[13px] font-semibold uppercase tracking-wider text-slate-500"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {activityDays.map((day) => {
-                const totalActivity =
-                  day.parentRequests + day.teacherRequests + day.payments;
-                return (
-                  <tr key={day.date} className="hover:bg-slate-50/60">
-                    <td className="px-5 py-5.5 text-lg font-medium text-slate-900">
-                      {new Date(`${day.date}T00:00:00`).toLocaleDateString(
-                        "en-US",
-                        {
-                          weekday: "short",
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        },
-                      )}
-                    </td>
-                    <td className="px-5 py-5.5 text-lg text-rose-600 font-medium">
-                      {day.parentRequests}
-                    </td>
-                    <td className="px-5 py-5.5 text-lg text-amber-600 font-medium">
-                      {day.teacherRequests}
-                    </td>
-                    <td className="px-5 py-5.5 text-lg text-blue-600 font-medium">
-                      {day.payments}
-                    </td>
-                    <td className="px-5 py-5.5 text-lg text-emerald-600 font-medium">
-                      Rs. {day.revenue.toLocaleString()}
-                    </td>
-                    <td className="px-5 py-5.5 text-lg font-semibold text-slate-900">
-                      {totalActivity}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+        <DailyTable rows={days} />
+      </section>
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 p-5">

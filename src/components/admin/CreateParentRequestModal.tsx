@@ -44,7 +44,7 @@ type FormState = TuitionFieldValues & {
   slots: Slot[];
   salary: string;
   requirements: string;
-  /** Admin-only note; required here, never shown in the apps. */
+  /** Admin-only note; optional, never shown in the apps. */
   adminNote: string;
   publish: boolean;
 };
@@ -91,7 +91,6 @@ function validate(form: FormState) {
   }
   required("location", "Enter the location or pick it on the map");
   required("salary", "Enter the salary");
-  required("adminNote", "Add a note for the team (only admins see it)");
   if (form.salary.trim() && !/\d/.test(form.salary)) errors.salary = "Salary needs an amount";
 
   const filledSlots = form.slots.filter((s) => s.start || s.end);
@@ -123,7 +122,7 @@ function toPayload(form: FormState): CreateParentRequestPayload {
       .map((s) => ({ start: to12Hour(s.start), end: to12Hour(s.end) })),
     salary: form.salary.trim(),
     requirements: form.requirements.trim() || undefined,
-    adminNote: form.adminNote.trim(),
+    adminNote: form.adminNote.trim() || undefined,
   };
 }
 
@@ -250,6 +249,7 @@ export default function CreateParentRequestModal({
     setErrors(found);
     if (Object.keys(found).length > 0) {
       toast.error("Fill in the highlighted fields");
+      setTimeout(() => document.querySelector("[data-field-error]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
 
@@ -476,10 +476,10 @@ export default function CreateParentRequestModal({
               Admin note <Lock size={14} className="text-slate-400" aria-hidden />
             </span>
           </SectionTitle>
-          <Field label="Note" error={errors.adminNote}>
+          <Field label="Note (optional)">
             <textarea
               rows={3}
-              className={`${inputClass(!!errors.adminNote)} ${errors.adminNote ? "" : "bg-amber-50/60"}`}
+              className={`${inputClass()} bg-amber-50/60`}
               value={form.adminNote}
               maxLength={2000}
               onChange={(e) => update("adminNote", e.target.value)}

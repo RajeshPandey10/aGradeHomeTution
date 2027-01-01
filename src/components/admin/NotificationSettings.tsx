@@ -45,6 +45,13 @@ const SAMPLES: (AdminAlert & { label: string })[] = [
     body: "Test · 12 of 40 phones didn't get it.",
     href: "/admin/push-failures",
   },
+  {
+    label: "Follow-up due",
+    kind: "follow-up",
+    title: "Follow-up due",
+    body: "Test · Call Sita Sharma on 9800000000.",
+    href: "/admin/follow-ups",
+  },
 ];
 
 const readPermission = (): PermissionState =>
@@ -119,7 +126,7 @@ export default function NotificationSettings() {
         <div className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white p-4 shadow-xl">
           <h2 className="text-sm font-semibold text-slate-900">Alerts</h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Parent requests, teacher requests, refund requests and bookings.
+            Requests, refunds, bookings and follow-ups (10 am, 1, 4 and 7 pm).
           </p>
 
           <div className="mt-4 space-y-4">

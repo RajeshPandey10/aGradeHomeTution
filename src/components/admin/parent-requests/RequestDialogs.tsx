@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertTriangle, BadgeCheck, Loader2, RotateCcw, XCircle } from "lucide-react";
+import { AlertTriangle, Loader2, PackageX, RotateCcw, XCircle } from "lucide-react";
 import { formatRs } from "@/lib/money";
 import type { ParentProfile } from "@/services/parentService";
 import { isPostpaid } from "./requestBits";
@@ -137,8 +137,8 @@ export function VacateDialog({
   );
 }
 
-/** Vacant → fulfilled outside the app ("unsold"), with any revenue collected. */
-export function MarkFulfilledDialog({
+/** Vacant → closed without a teacher: nobody took it and no revenue was collected. */
+export function UnsoldDialog({
   request,
   busy,
   onClose,
@@ -147,115 +147,48 @@ export function MarkFulfilledDialog({
   request: ParentProfile | null;
   busy: boolean;
   onClose: () => void;
-  onConfirm: (body: { reason: string; revenueCollected: boolean; amount?: number }) => void;
+  onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [collected, setCollected] = useState<boolean | null>(null);
-  const [amount, setAmount] = useState("");
   const [touched, setTouched] = useState(false);
   useEffect(() => {
     setReason("");
-    setCollected(null);
-    setAmount("");
     setTouched(false);
   }, [request?._id]);
-
-  const amountNum = Number(amount);
-  const errors = {
-    reason: !reason.trim() ? "Give a reason." : "",
-    collected: collected === null ? "Choose Yes or No." : "",
-    amount: collected && (!amount || !Number.isFinite(amountNum) || amountNum <= 0) ? "Enter the amount collected." : "",
-  };
-  const valid = !errors.reason && !errors.collected && !errors.amount;
 
   return (
     <Shell open={!!request} busy={busy} onClose={onClose}>
       {request && (
         <>
           <h2 className="mb-2 flex items-center gap-2 text-lg font-semibold text-slate-900">
-            <BadgeCheck size={20} className="text-emerald-600" /> Mark fulfilled
+            <PackageX size={20} className="text-slate-500" /> Mark as Unsold
           </h2>
           <p className="text-sm text-slate-600">
-            Close <span className="font-medium text-slate-900">{request.name}</span>{" "}as fulfilled outside the app. No teacher
-            is booked through aGrade, so it&apos;s recorded with the remark <span className="font-semibold">Unsold</span>. Teachers
-            stop seeing it.
+            The deal for <span className="font-medium text-slate-900">{request.name}</span> could not be closed. The
+            vacancy is taken down, no teacher is booked and no revenue is recorded.
           </p>
 
-          <label className="mb-1 mt-4 block text-sm font-medium text-slate-700">
+          <label htmlFor="unsold-reason" className="mb-1 mt-4 block text-sm font-medium text-slate-700">
             Reason <span className="text-red-500">*</span>
           </label>
           <textarea
+            id="unsold-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
             maxLength={1000}
             disabled={busy}
-            placeholder="e.g. Parent found a tutor through our phone line"
+            placeholder="e.g. The parent found a tutor themselves"
             className={textareaClass}
           />
-          {touched && errors.reason && <p className="mt-1 text-xs text-red-600">{errors.reason}</p>}
-
-          <p className="mb-1.5 mt-4 text-sm font-medium text-slate-700">
-            Revenue collected? <span className="text-red-500">*</span>
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { value: true, label: "Yes" },
-              { value: false, label: "No" },
-            ].map((opt) => (
-              <button
-                key={opt.label}
-                type="button"
-                disabled={busy}
-                onClick={() => setCollected(opt.value)}
-                aria-pressed={collected === opt.value}
-                className={`cursor-pointer rounded-lg border-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
-                  collected === opt.value
-                    ? opt.value
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-                      : "border-slate-500 bg-slate-50 text-slate-800"
-                    : "border-slate-200 text-slate-600 hover:border-slate-300"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-          {touched && errors.collected && <p className="mt-1 text-xs text-red-600">{errors.collected}</p>}
-
-          {collected && (
-            <div className="mt-4">
-              <label className="mb-1 block text-sm font-medium text-slate-700">
-                How much? <span className="text-red-500">*</span>
-              </label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">Rs.</span>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  value={amount}
-                  disabled={busy}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 py-2.5 pl-10 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                {amountNum > 0 ? `${formatRs(amountNum)} will be added to total revenue (Unsold).` : "Added to total revenue (Unsold)."}
-              </p>
-              {touched && errors.amount && <p className="mt-1 text-xs text-red-600">{errors.amount}</p>}
-            </div>
-          )}
+          {touched && !reason.trim() && <p className="mt-1 text-xs text-red-600">Give a reason.</p>}
 
           <Buttons
             busy={busy}
             onCancel={onClose}
-            onConfirm={() => {
-              setTouched(true);
-              if (valid) onConfirm({ reason: reason.trim(), revenueCollected: !!collected, ...(collected ? { amount: amountNum } : {}) });
-            }}
-            confirmLabel="Mark fulfilled"
-            confirmClass="bg-emerald-600 hover:bg-emerald-700"
+            onConfirm={() => (reason.trim() ? onConfirm(reason.trim()) : setTouched(true))}
+            confirmLabel="Mark as Unsold"
+            confirmClass="bg-slate-900 hover:bg-slate-800"
           />
         </>
       )}

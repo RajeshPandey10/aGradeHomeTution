@@ -5,6 +5,7 @@ import type {
   TeacherStatus,
 } from "@/lib/enums";
 import { handleRequest } from "./api";
+import type { TeacherLabels } from "./labelService";
 
 /** A teacher's online teaching verification (needed for online tuitions). */
 export interface OnlineTeaching {
@@ -38,6 +39,8 @@ export interface TeacherProfile {
   /** Teacher's photo URL (JPEG/PNG), uploaded with the profile. */
   profilePicture?: string | null;
   onlineTeaching?: OnlineTeaching;
+  /** Admins only (services/labelService.ts). */
+  labels?: TeacherLabels | null;
   createdAt: string;
   user?: { _id: string; name: string; email: string; phoneNumber?: string; isVerified?: boolean };
 }
@@ -125,6 +128,20 @@ export interface TeacherAccount {
   createdAt: string;
 }
 
+export interface TeacherEditFields {
+  name?: string;
+  phone?: string;
+  gender?: string;
+  address?: string;
+  academicQualification?: string;
+  experience?: string;
+  about?: string;
+  cv?: File | null;
+  /** Up to 2; replaces the documents on record. */
+  identification?: File[];
+  profilePicture?: File | null;
+}
+
 export const teacherService = {
   getRequests: (status?: TeacherStatus, search?: string) =>
     handleRequest<TeacherProfile[]>(() =>
@@ -152,8 +169,26 @@ export const teacherService = {
       api.get("/api/admin/teachers/without-profile", { params: search ? { search } : {} }),
     ),
 
-  approve: (profileId: string, status: TeacherStatus, rejectionReason?: string, rejectionRemarks?: string) =>
-    handleRequest<TeacherProfile>(() => api.post("/api/admin/teachers/approve", { profileId, status, rejectionReason, rejectionRemarks })),
+  /** Verifying ("verified") needs labels of all three kinds, sent here or already saved. */
+  approve: (
+    profileId: string,
+    status: TeacherStatus,
+    options: { rejectionReason?: string; rejectionRemarks?: string; labels?: TeacherLabels } = {},
+  ) =>
+    handleRequest<TeacherProfile>(() => api.post("/api/admin/teachers/approve", { profileId, status, ...options })),
+
+  /** An admin's correction of a teacher's own details and documents. */
+  edit: (profileId: string, fields: TeacherEditFields) => {
+    const form = new FormData();
+    const { identification, cv, profilePicture, ...text } = fields;
+    for (const [key, value] of Object.entries(text)) if (value !== undefined) form.append(key, value);
+    if (cv) form.append("cv", cv, cv.name);
+    if (profilePicture) form.append("profilePicture", profilePicture, profilePicture.name);
+    identification?.forEach((file) => form.append("identification", file, file.name));
+    return handleRequest<TeacherProfile>(() =>
+      api.patch(`/api/admin/teachers/${profileId}`, form, { headers: { "Content-Type": "multipart/form-data" } }),
+    );
+  },
 
   delete: (id: string) =>
     handleRequest<void>(() => api.delete(`/api/admin/teachers/${id}`)),

@@ -79,6 +79,9 @@ export const PaymentStatusBadge = memo(function PaymentStatusBadge({ r, today }:
 /** The teacher on the request: assigned, paying (under review) or applying. */
 export function teacherOf(r: ParentProfile) {
   if (r.assignedTeacher) return { user: r.assignedTeacher, state: "assigned" as const };
+  // Assigned through a post payment to a teacher who has no account in the app
+  const external = r.postPaymentInfo?.externalTeacher;
+  if (external) return { user: { _id: "", name: external.name }, state: "assigned" as const };
   if (r.lockedBy && r.status === "under_review") return { user: r.lockedBy, state: "review" as const };
   if (r.lockedBy) return { user: r.lockedBy, state: "locked" as const };
   return null;

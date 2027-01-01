@@ -1,5 +1,7 @@
 "use client";
 
+import { BS_MONTHS, formatBsDate, formatBsDay, fromBs, shiftBsMonth, toBs } from "@/lib/bsDate";
+import { BsDateInput } from "@/components/admin/BsDateInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, CalendarRange, Lightbulb, Minus, RefreshCw, Table2 } from "lucide-react";
 import { PageHeader } from "@/components/admin/DataTable";
@@ -52,10 +54,18 @@ const SERIES = [
 const REFUNDS = { key: "refunds", label: "Refunds", color: SERIES_COLORS.refunds };
 const NET = { key: "net", label: "Net revenue", color: SERIES_COLORS.net };
 
-const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
-const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+// Months and years are Nepali: the server's keys are "2083" and "2083-09"
 const periodLabel = (key: string, g: Granularity) =>
-  g === "year" ? key : g === "month" ? monthFmt.format(new Date(`${key}-01T00:00:00Z`)) : dayFmt.format(new Date(`${key}T00:00:00Z`));
+  g === "year" ? key : g === "month" ? `${BS_MONTHS[Number(key.slice(5)) - 1] ?? key} ${key.slice(0, 4)}` : formatBsDay(key);
+
+/** The first day of the Nepali month `back` months ago, or of the Nepali year. */
+const monthStart = (today: string, back: number) => {
+  const bs = toBs(today);
+  if (!bs) return `${today.slice(0, 8)}01`;
+  const m = shiftBsMonth(bs.year, bs.month, -back);
+  return fromBs(m.year, m.month, 1);
+};
+const yearStart = (today: string) => fromBs(toBs(today)?.year ?? 2083, 1, 1);
 
 function rangeFor(preset: Preset, today: string, custom: { from: string; to: string }): { from: string; to: string; granularity: Granularity } {
   switch (preset) {
@@ -66,15 +76,11 @@ function rangeFor(preset: Preset, today: string, custom: { from: string; to: str
     case "90d":
       return { from: shiftDay(today, 89), to: today, granularity: "day" };
     case "mtd":
-      return { from: `${today.slice(0, 8)}01`, to: today, granularity: "day" };
+      return { from: monthStart(today, 0), to: today, granularity: "day" };
     case "ytd":
-      return { from: `${today.slice(0, 4)}-01-01`, to: today, granularity: "month" };
-    case "12m": {
-      const y = Number(today.slice(0, 4));
-      const m = Number(today.slice(5, 7));
-      const start = new Date(Date.UTC(y, m - 12, 1)).toISOString().slice(0, 10);
-      return { from: start, to: today, granularity: "month" };
-    }
+      return { from: yearStart(today), to: today, granularity: "month" };
+    case "12m":
+      return { from: monthStart(today, 11), to: today, granularity: "month" };
     case "years":
       return { from: "2024-01-01", to: today, granularity: "year" };
     default:
@@ -208,7 +214,7 @@ export default function RevenuePage() {
     return out;
   }, [data]);
 
-  const rangeText = data ? `${data.range.from} → ${data.range.to}` : "";
+  const rangeText = data ? `${formatBsDate(data.range.from)} to ${formatBsDate(data.range.to)}` : "";
 
   return (
     <div>
@@ -240,9 +246,9 @@ export default function RevenuePage() {
         />
         {preset === "custom" && (
           <span className="flex items-center gap-1.5 text-xs text-slate-500">
-            <input type="date" value={custom.from} max={custom.to || today} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700" aria-label="From" />
+            <BsDateInput value={custom.from} max={custom.to || today} onChange={(v) => setCustom((c) => ({ ...c, from: v }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700" aria-label="From" />
             to
-            <input type="date" value={custom.to} min={custom.from} max={today} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700" aria-label="To" />
+            <BsDateInput value={custom.to} min={custom.from} max={today} onChange={(v) => setCustom((c) => ({ ...c, to: v }))} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-700" aria-label="To" />
           </span>
         )}
         <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5" role="group" aria-label="Group by">

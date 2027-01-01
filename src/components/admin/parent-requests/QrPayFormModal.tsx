@@ -1,5 +1,6 @@
 "use client";
 
+import { BsDateTimeInput } from "@/components/admin/BsDateInput";
 import { useEffect, useState } from "react";
 import { Loader2, MapPin, QrCode } from "lucide-react";
 import { Modal } from "@/components/admin/Modal";
@@ -198,14 +199,7 @@ export function QrPayFormModal({
                 Paid on <span className="text-red-500">*</span>
               </Label>
               <div className="flex gap-2">
-                <input
-                  id="qr-paid"
-                  type="datetime-local"
-                  value={paidAt}
-                  disabled={saving}
-                  onChange={(e) => setPaidAt(e.target.value)}
-                  className={inputClass(!!errors.paidAt)}
-                />
+                <BsDateTimeInput id="qr-paid" className="flex-1" value={paidAt} onChange={setPaidAt} disabled={saving} />
                 <button
                   type="button"
                   disabled={saving}

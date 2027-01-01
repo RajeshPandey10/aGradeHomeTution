@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/nepalTime";
 import { useEffect, useState, useCallback } from "react";
 import {
   Shield,
@@ -54,6 +55,13 @@ const ACTION_COLORS: Record<AuditAction, string> = {
   teacher_rejected: RED,
   teacher_status_changed: AMBER,
   teacher_deleted: RED,
+  teacher_edited: AMBER,
+  teacher_labels_changed: AMBER,
+  label_added: BLUE,
+  label_renamed: AMBER,
+  label_deleted: RED,
+  label_combined: AMBER,
+  label_transferred: AMBER,
   request_created_by_admin: BLUE,
   request_updated_by_admin: AMBER,
   request_approved: GREEN,
@@ -134,15 +142,7 @@ export default function AuditLogsPage() {
     setPage(1);
   }, [actionFilter, roleFilter]);
 
-  const formatDate = (date: string) => {
-    return new Date(date).toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
+  const formatDate = (date: string) => formatDateTime(date);
 
   const getActionBadge = (action: string) => {
     const known = matchValue("auditAction", action);
