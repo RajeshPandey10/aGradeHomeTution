@@ -50,24 +50,23 @@ const toneClass: Record<NonNullable<DayStat["tone"]>, string> = {
 };
 
 /**
- * One day's block. The header is a single line: the date, how many rows,
- * then the day's figures (collected revenue first) — wrapping only on
- * narrow screens.
+ * One day's block. The header is the Nepali date; a page can add how many
+ * rows and the day's figures after it.
  */
 export const DayBlock = memo(function DayBlock({
   day,
   today,
   count,
   countLabel,
-  stats,
+  stats = [],
   children,
 }: {
   day: string;
   today: string;
-  count: number;
+  count?: number;
   /** e.g. ["post payment", "post payments"] */
-  countLabel: [string, string];
-  stats: DayStat[];
+  countLabel?: [string, string];
+  stats?: DayStat[];
   children: React.ReactNode;
 }) {
   const relative = !day
@@ -86,9 +85,11 @@ export const DayBlock = memo(function DayBlock({
         {relative && (
           <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{relative}</span>
         )}
-        <span className="text-sm text-slate-600">
-          {count} {count === 1 ? countLabel[0] : countLabel[1]}
-        </span>
+        {typeof count === "number" && countLabel && (
+          <span className="text-sm text-slate-600">
+            {count} {count === 1 ? countLabel[0] : countLabel[1]}
+          </span>
+        )}
         {stats.map((stat) => (
           <span
             key={stat.label}

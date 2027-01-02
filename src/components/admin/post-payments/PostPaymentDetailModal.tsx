@@ -114,11 +114,12 @@ export function PostPaymentDetailModal({
           <button
             type="button"
             onClick={() => onViewTeacher(pp)}
-            className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-blue-300 hover:bg-blue-50/40"
+            disabled={!pp.teacher._id}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-blue-300 hover:bg-blue-50/40 disabled:cursor-default disabled:hover:border-slate-200 disabled:hover:bg-transparent"
           >
             <TeacherAvatar name={name} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={44} />
             <div className="min-w-0">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Teacher</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Teacher{pp.externalTeacher ? " (not registered in the app)" : ""}</p>
               <p className="truncate font-medium text-slate-900">{name}</p>
               <p className="truncate text-xs text-slate-500">{[phone, pp.teacher.email].filter(Boolean).join(" · ")}</p>
             </div>
@@ -144,6 +145,20 @@ export function PostPaymentDetailModal({
             </div>
           </button>
         </div>
+
+        {pp.externalTeacher && (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="inline-flex items-center gap-1 text-slate-700"><MapPin size={14} className="text-slate-400" /> {pp.externalTeacher.address}</span>
+            {[
+              ...(pp.externalTeacher.cv ? [{ label: "CV", file: pp.externalTeacher.cv }] : []),
+              ...(pp.externalTeacher.identification || []).map((file, i) => ({ label: `ID ${i + 1}`, file })),
+            ].map((d) => (
+              <a key={d.label} href={getImageUrl(d.file.url)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline">
+                <AgreementIcon agreement={d.file} /> {d.label}
+              </a>
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-4">
           <Field label="Commission">

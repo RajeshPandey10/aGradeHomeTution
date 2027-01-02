@@ -19,6 +19,7 @@ import {
   type TeacherOption,
   type UnsettledInfo,
 } from "@/services/postPaymentService";
+import { BsDateTimeInput } from "@/components/admin/BsDateInput";
 import { AgreementDrop } from "./AgreementDrop";
 import { TeacherPicker } from "./TeacherPicker";
 import { UnsettledWarning } from "./UnsettledWarning";
@@ -54,9 +55,18 @@ function Label({ htmlFor, children, hint }: { htmlFor?: string; children: React.
 const FieldError = ({ message }: { message?: string }) =>
   message ? <p className="mt-1 text-xs text-red-600">{message}</p> : null;
 
+interface OutsideTeacher {
+  name: string;
+  phone: string;
+  address: string;
+  cv: File | null;
+  ids: (File | null)[];
+}
+const emptyOutside = (): OutsideTeacher => ({ name: "", phone: "", address: "", cv: null, ids: [null, null] });
+
 /** A TeacherOption for the teacher on an existing record (they may no longer be listed). */
 const optionFromRecord = (pp: PostPayment): TeacherOption => ({
-  userId: pp.teacher._id,
+  userId: pp.teacher._id || "",
   profileId: pp.teacherProfile?._id || "",
   name: pp.teacherProfile?.name || pp.teacher.name || pp.teacherSnapshot?.name || "Teacher",
   email: pp.teacher.email,
@@ -87,6 +97,9 @@ export function PostPayFormModal({
   const isEdit = !!editing;
   const [options, setOptions] = useState<TeacherOption[] | null>(null);
   const [teacher, setTeacher] = useState<TeacherOption | null>(null);
+  // A teacher who has no account in the app, entered by hand
+  const [outside, setOutside] = useState(false);
+  const [person, setPerson] = useState<OutsideTeacher>(emptyOutside());
   const [source, setSource] = useState<PostPaymentSource | "">("");
   const [commission, setCommission] = useState("");
   const [salary, setSalary] = useState("");
@@ -107,8 +120,11 @@ export function PostPayFormModal({
     setFile(null);
     setProgress(null);
     setWarning(null);
+    const known = editing?.externalTeacher;
+    setOutside(!!known);
+    setPerson({ ...emptyOutside(), name: known?.name || "", phone: known?.phone || "", address: known?.address || "" });
     if (editing) {
-      setTeacher(optionFromRecord(editing));
+      setTeacher(known ? null : optionFromRecord(editing));
       setSource(editing.source);
       setCommission(String(editing.commissionPercent));
       setSalary(String(editing.baseSalary ?? ""));
@@ -154,11 +170,14 @@ export function PostPayFormModal({
         : null,
     [recordedIso, daysNum, returnDays],
   );
-  const teacherChanged = isEdit && teacher && teacher.userId !== editing!.teacher._id;
+  const teacherChanged = isEdit && !outside && teacher && teacher.userId !== editing!.teacher._id;
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (!teacher) next.teacherId = "Choose a verified teacher.";
+    if (outside) {
+      if (!person.name.trim()) next.teacherName = "Enter the teacher's name.";
+      if (!person.address.trim()) next.teacherAddress = "Enter the teacher's address.";
+    } else if (!teacher) next.teacherId = "Choose a verified teacher.";
     if (!source) next.source = "Choose a source.";
     if (commission === "" || !Number.isFinite(commissionNum) || commissionNum < 0 || commissionNum > 100) {
       next.commissionPercent = "Enter a commission between 0 and 100.";
@@ -177,7 +196,16 @@ export function PostPayFormModal({
   };
 
   const fields = (acknowledgeWarning = false): PostPaymentFields => ({
-    teacherId: teacher?.userId,
+    ...(outside
+      ? {
+          externalTeacher: true,
+          teacherName: person.name.trim(),
+          teacherPhone: person.phone.trim(),
+          teacherAddress: person.address.trim(),
+          teacherCv: person.cv,
+          teacherIdentification: person.ids.filter((f): f is File => !!f),
+        }
+      : { teacherId: teacher?.userId }),
     source,
     commissionPercent: commission,
     baseSalary: salary === "" ? undefined : salary,
@@ -198,13 +226,14 @@ export function PostPayFormModal({
 
   /** Sends the form. Returns false when the server raised the unsettled warning. */
   const send = async (action: "submit" | "hold", acknowledge: boolean) => {
-    setProgress(file ? 0 : null);
+    const uploading = !!file || (outside && (!!person.cv || person.ids.some(Boolean)));
+    setProgress(uploading ? 0 : null);
     try {
       if (isEdit) {
-        const res = await postPaymentService.update(editing!._id, fields(acknowledge), file ? setProgress : undefined);
+        const res = await postPaymentService.update(editing!._id, fields(acknowledge), uploading ? setProgress : undefined);
         finish(res.data, "Post payment updated");
       } else {
-        const res = await postPaymentService.create(request!._id, fields(acknowledge), action, file ? setProgress : undefined);
+        const res = await postPaymentService.create(request!._id, fields(acknowledge), action, uploading ? setProgress : undefined);
         finish(
           res.data,
           action === "hold"
@@ -234,7 +263,7 @@ export function PostPayFormModal({
     try {
       // Warn before uploading the file when the teacher still owes money.
       const needsCheck = !isEdit || (teacherChanged && editing!.status !== "draft");
-      if (needsCheck && teacher) {
+      if (needsCheck && !outside && teacher) {
         const check = await postPaymentService.checkTeacher(teacher.userId, editing?._id).catch(() => null);
         if (check?.data.unsettled.length) {
           setWarning(check.data);
@@ -286,10 +315,65 @@ export function PostPayFormModal({
           </div>
 
           <div>
-            <Label>Teacher <span className="text-red-500">*</span></Label>
-            <TeacherPicker options={options} value={teacher} onChange={setTeacher} invalid={!!errors.teacherId} disabled={busy} />
-            <FieldError message={errors.teacherId} />
-            {teacher?.unsettled && (!isEdit || teacherChanged) && (
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-sm font-medium text-slate-700">Teacher <span className="text-red-500">*</span></span>
+              <div className="inline-flex rounded-lg border border-slate-300 p-0.5" role="group" aria-label="Kind of teacher">
+                {[
+                  { value: false, label: "In the app" },
+                  { value: true, label: "Not registered" },
+                ].map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={outside === o.value}
+                    onClick={() => setOutside(o.value)}
+                    className={`cursor-pointer rounded-md px-2.5 py-1 text-sm font-medium ${outside === o.value ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {outside ? (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <Label htmlFor="pp-name">Name <span className="text-red-500">*</span></Label>
+                  <input id="pp-name" className={inputClass(!!errors.teacherName)} value={person.name} disabled={busy} onChange={(e) => setPerson((p) => ({ ...p, name: e.target.value }))} />
+                  <FieldError message={errors.teacherName} />
+                </div>
+                <div>
+                  <Label htmlFor="pp-phone" hint="(optional)">Phone</Label>
+                  <input id="pp-phone" inputMode="tel" className={inputClass(!!errors.teacherPhone)} value={person.phone} disabled={busy} onChange={(e) => setPerson((p) => ({ ...p, phone: e.target.value }))} />
+                  <FieldError message={errors.teacherPhone} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label htmlFor="pp-address">Address <span className="text-red-500">*</span></Label>
+                  <input id="pp-address" className={inputClass(!!errors.teacherAddress)} value={person.address} disabled={busy} onChange={(e) => setPerson((p) => ({ ...p, address: e.target.value }))} />
+                  <FieldError message={errors.teacherAddress} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label hint="(optional)">CV</Label>
+                  <AgreementDrop file={person.cv} noun="CV" disabled={busy} currentName={editing?.externalTeacher?.cv?.originalName || (editing?.externalTeacher?.cv ? "CV" : null)} onChange={(cv) => setPerson((p) => ({ ...p, cv }))} />
+                </div>
+                {person.ids.map((id, i) => (
+                  <div key={i}>
+                    <Label hint="(optional)">Identification {i + 1}</Label>
+                    <AgreementDrop
+                      file={id}
+                      noun="document"
+                      disabled={busy}
+                      currentName={editing?.externalTeacher?.identification?.[i] ? `ID ${i + 1}` : null}
+                      onChange={(f) => setPerson((p) => ({ ...p, ids: p.ids.map((x, n) => (n === i ? f : x)) }))}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <TeacherPicker options={options} value={teacher} onChange={setTeacher} invalid={!!errors.teacherId} disabled={busy} />
+            )}
+            <FieldError message={outside ? undefined : errors.teacherId} />
+            {!outside && teacher?.unsettled && (!isEdit || teacherChanged) && (
               <p className="mt-1.5 flex items-start gap-1.5 text-xs text-amber-700">
                 <AlertTriangle size={13} className="mt-px shrink-0" />
                 This teacher has unsettled post payments. You&apos;ll see them and choose Access or Hold before saving.
@@ -318,14 +402,7 @@ export function PostPayFormModal({
             <div>
               <Label htmlFor="pp-recorded" hint="(for future reference)">Record date &amp; time <span className="text-red-500">*</span></Label>
               <div className="flex gap-2">
-                <input
-                  id="pp-recorded"
-                  type="datetime-local"
-                  value={recordedAt}
-                  disabled={busy}
-                  onChange={(e) => setRecordedAt(e.target.value)}
-                  className={inputClass(!!errors.recordedAt)}
-                />
+                <BsDateTimeInput id="pp-recorded" className="flex-1" value={recordedAt} disabled={busy} onChange={setRecordedAt} aria-label="Record date" />
                 <button
                   type="button"
                   disabled={busy}
@@ -449,7 +526,7 @@ export function PostPayFormModal({
           </div>
 
           <div>
-            <Label>Agreement {isEdit ? <span className="font-normal text-slate-400">(optional, replaces the current one)</span> : <span className="text-red-500">*</span>}</Label>
+            <Label>Agreement paper {isEdit ? <span className="font-normal text-slate-400">(optional, replaces the current one)</span> : <span className="text-red-500">*</span>}</Label>
             <AgreementDrop
               file={file}
               onChange={setFile}
@@ -465,7 +542,7 @@ export function PostPayFormModal({
               <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
                 <div className="h-full bg-blue-600 transition-[width]" style={{ width: `${progress}%` }} />
               </div>
-              <p className="mt-1 text-xs text-slate-500">Uploading agreement… {progress}%</p>
+              <p className="mt-1 text-xs text-slate-500">Uploading… {progress}%</p>
             </div>
           )}
 

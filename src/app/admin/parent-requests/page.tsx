@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MapPin, Plus, StickyNote } from "lucide-react";
 import CreateParentRequestModal from "@/components/admin/CreateParentRequestModal";
 import EditParentRequestModal from "@/components/admin/EditParentRequestModal";
-import { PageHeader, DataTable, type Column } from "@/components/admin/DataTable";
-import { DayBlock, groupByDay, type DayStat } from "@/components/admin/DayBlocks";
+import { DataTable, type Column } from "@/components/admin/DataTable";
+import { NavIconButton, PageHeader } from "@/components/admin/PageHeader";
+import { DayBlock, groupByDay } from "@/components/admin/DayBlocks";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
-import { ActionButtonSolid, EmptyState, Loading, StatusBadge } from "@/components/admin/UI";
+import { EmptyState, Loading, StatusBadge } from "@/components/admin/UI";
 import { CompactSearch, FilterPills, Toolbar, ToolbarSpacer, ViewToggle } from "@/components/admin/Toolbar";
 import { PostPayFormModal } from "@/components/admin/post-payments/PostPayFormModal";
 import { LockHistoryModal } from "@/components/admin/parent-requests/LockHistoryModal";
@@ -17,13 +18,12 @@ import { RequestDetailModal, type RequestAction } from "@/components/admin/paren
 import {
   DeclineBookingDialog,
   DirectRefundDialog,
-  MarkFulfilledDialog,
+  UnsoldDialog,
   VacateDialog,
 } from "@/components/admin/parent-requests/RequestDialogs";
 import {
   PaymentStatusBadge,
   TypeBadge,
-  collectedFor,
   paymentStatusOf,
   teacherOf,
   typeOf,
@@ -32,8 +32,7 @@ import { TeacherDetailsModal } from "@/components/admin/teachers/TeacherDetailsM
 import { useToast } from "@/hooks/useToast";
 import { labelFor, optionsFor, type RequestStatus } from "@/lib/enums";
 import { getErrorMessage } from "@/lib/errors";
-import { formatRsCompact } from "@/lib/money";
-import { formatShortDate, formatTime, useToday } from "@/lib/nepalTime";
+import { formatDateTime, useToday } from "@/lib/nepalTime";
 import { matchesSearch } from "@/lib/search";
 import { formatVacancyId, parseVacancyNo } from "@/lib/vacancy";
 import { useRealtimeRefresh } from "@/lib/socket";
@@ -44,10 +43,12 @@ const priority = (status: RequestStatus) => (status === "under_review" ? 0 : sta
 
 const VIEW_KEY = "admin.parentRequests.grouped";
 
-// The list fills the screen under the page header and toolbar, and a long
-// day block fits the screen, so the table's own scrollbars (down and
-// sideways) are always in view.
+// A long day block fits the screen and scrolls inside under its own header.
 const BLOCK_MAX_HEIGHT = "max(20rem, calc(100dvh - 11rem))";
+
+/** The day a request is listed under: fulfilled ones by the day they were fulfilled. */
+const listedAt = (r: ParentProfile, filter: RequestStatus | "") =>
+  filter === "fulfilled" ? r.fulfilledAt || r.createdAt : r.createdAt;
 
 export default function ParentRequestsPage() {
   const toast = useToast();
@@ -69,7 +70,7 @@ export default function ParentRequestsPage() {
   const [postPayFor, setPostPayFor] = useState<ParentProfile | null>(null);
   const [qrPayFor, setQrPayFor] = useState<ParentProfile | null>(null);
   const [vacateOf, setVacateOf] = useState<ParentProfile | null>(null);
-  const [fulfillOf, setFulfillOf] = useState<ParentProfile | null>(null);
+  const [unsoldOf, setUnsoldOf] = useState<ParentProfile | null>(null);
   const [refundOf, setRefundOf] = useState<ParentProfile | null>(null);
   const [acceptOf, setAcceptOf] = useState<ParentProfile | null>(null);
   const [declineOf, setDeclineOf] = useState<ParentProfile | null>(null);
@@ -198,9 +199,9 @@ export default function ParentRequestsPage() {
           setSelected(null);
           setVacateOf(r);
           break;
-        case "markFulfilled":
+        case "markUnsold":
           setSelected(null);
-          setFulfillOf(r);
+          setUnsoldOf(r);
           break;
         case "refund":
           setSelected(null);
@@ -239,7 +240,14 @@ export default function ParentRequestsPage() {
     // the status filter ("AHT-1" must not also list AHT-10 … AHT-19).
     const vacancyNo = parseVacancyNo(search);
     if (vacancyNo !== null) return requests.filter((r) => r.vacancyNo === vacancyNo);
-    const byStatus = statusFilter ? requests.filter((r) => r.status === statusFilter) : requests;
+    const byStatus = statusFilter ? requests.filter((r) => r.status === statusFilter) : [...requests];
+    // Latest fulfilled first
+    if (statusFilter === "fulfilled") {
+      byStatus.sort(
+        (a, b) =>
+          new Date(listedAt(b, "fulfilled") || 0).getTime() - new Date(listedAt(a, "fulfilled") || 0).getTime(),
+      );
+    }
     return byStatus.filter((r) =>
       matchesSearch(search, [
         formatVacancyId(r.vacancyNo),
@@ -276,30 +284,15 @@ export default function ParentRequestsPage() {
         r.paymentSlip?.paymentRef,
         r.payment?.couponCode,
         r.postPaymentInfo?.source,
+        r.postPaymentInfo?.externalTeacher?.name,
+        r.postPaymentInfo?.externalTeacher?.phone,
         r.manualFulfillment?.reason,
         populatedUser(r.refund?.requestedBy)?.name,
       ]),
     );
   }, [requests, statusFilter, search, today]);
 
-  const blocks = useMemo(() => (grouped ? groupByDay(filtered, (r) => r.createdAt) : null), [grouped, filtered]);
-
-  const dayStats = (items: ParentProfile[]): DayStat[] => {
-    const n = (pred: (r: ParentProfile) => boolean) => items.filter(pred).length;
-    const fulfilled = n((r) => r.status === "fulfilled");
-    const byType = (t: string) => n((r) => r.status === "fulfilled" && typeOf(r) === t);
-    const stats: DayStat[] = [
-      { label: "Collected", value: formatRsCompact(items.reduce((s, r) => s + collectedFor(r), 0)), tone: "emerald" },
-    ];
-    if (fulfilled) stats.push({ label: "Fulfilled", value: String(fulfilled), tone: "blue" });
-    if (byType("prepaid")) stats.push({ label: "Pre-paid", value: String(byType("prepaid")), tone: "slate" });
-    if (byType("qr")) stats.push({ label: "QR", value: String(byType("qr")), tone: "teal" });
-    if (byType("postpaid")) stats.push({ label: "Post-paid", value: String(byType("postpaid")), tone: "violet" });
-    if (byType("unsold")) stats.push({ label: "Unsold", value: String(byType("unsold")), tone: "slate" });
-    const review = n((r) => r.status === "under_review");
-    if (review) stats.push({ label: "To review", value: String(review), tone: "amber" });
-    return stats;
-  };
+  const blocks = useMemo(() => (grouped ? groupByDay(filtered, (r) => listedAt(r, statusFilter)) : null), [grouped, filtered, statusFilter]);
 
   const columns: Column<ParentProfile>[] = useMemo(
     () => [
@@ -330,7 +323,7 @@ export default function ParentRequestsPage() {
         key: "location",
         header: "Location",
         render: (r) => (
-          <span className="inline-flex max-w-56 items-center gap-1 text-slate-700" title={r.location}>
+          <span className="inline-flex max-w-56 items-center xl:max-w-80 gap-1 text-slate-700" title={r.location}>
             <MapPin size={15} className="shrink-0 text-slate-400" />
             <span className="truncate">{(r.location || "").split(",")[0] || "—"}</span>
           </span>
@@ -372,17 +365,15 @@ export default function ParentRequestsPage() {
         ? [
             {
               key: "created",
-              header: "Created",
+              header: statusFilter === "fulfilled" ? "Fulfilled" : "Created",
               render: (r: ParentProfile) => (
-                <span className="text-sm text-slate-600">
-                  {r.createdAt ? `${formatShortDate(r.createdAt)}, ${formatTime(r.createdAt)}` : "—"}
-                </span>
+                <span className="text-sm text-slate-600">{formatDateTime(listedAt(r, statusFilter))}</span>
               ),
             },
           ]
         : []),
     ],
-    [grouped, today],
+    [grouped, today, statusFilter],
   );
 
   const pills = [
@@ -400,17 +391,17 @@ export default function ParentRequestsPage() {
       <PageHeader
         title="Parent Requests"
         subtitle="Review, approve or add tuition requests from parents"
-        action={<ActionButtonSolid icon={Plus} label="New Request" onClick={() => setCreating(true)} color="blue" />}
+        center={<ViewToggle grouped={grouped} onChange={changeView} />}
+        action={<NavIconButton icon={Plus} label="New request" onClick={() => setCreating(true)} />}
       />
 
       <Toolbar>
         <FilterPills label="Request status" options={pills} value={statusFilter} onChange={setStatusFilter} />
         <ToolbarSpacer />
-        <ViewToggle grouped={grouped} onChange={changeView} />
-        <CompactSearch value={search} onChange={setSearch} placeholder="Search AHT-12, name, phone, place, teacher…" />
+        <CompactSearch className="sm:w-96" value={search} onChange={setSearch} placeholder="Search AHT-12, name, phone, place, teacher…" />
       </Toolbar>
       {search.trim() && (
-        <p className="-mt-2 mb-3 text-sm text-slate-600">
+        <p className="-mt-1 mb-3 text-sm text-slate-600">
           {filtered.length} {filtered.length === 1 ? "match" : "matches"}
         </p>
       )}
@@ -434,9 +425,6 @@ export default function ParentRequestsPage() {
               key={block.key || "undated"}
               day={block.key}
               today={today}
-              count={block.items.length}
-              countLabel={["request", "requests"]}
-              stats={dayStats(block.items)}
             >
               <DataTable compact columns={columns} data={block.items} onRowClick={openDetail} minWidth={940} maxHeight={BLOCK_MAX_HEIGHT} />
             </DayBlock>
@@ -467,17 +455,13 @@ export default function ParentRequestsPage() {
           )
         }
       />
-      <MarkFulfilledDialog
-        request={fulfillOf}
+      <UnsoldDialog
+        request={unsoldOf}
         busy={busy}
-        onClose={() => setFulfillOf(null)}
-        onConfirm={(body) =>
-          fulfillOf &&
-          run(
-            () => parentService.markFulfilled(fulfillOf._id, body),
-            body.revenueCollected ? "Marked fulfilled (Unsold). The amount was added to revenue." : "Marked fulfilled (Unsold).",
-            () => setFulfillOf(null),
-          )
+        onClose={() => setUnsoldOf(null)}
+        onConfirm={(reason) =>
+          unsoldOf &&
+          run(() => parentService.markUnsold(unsoldOf._id, { reason }), "Marked as Unsold", () => setUnsoldOf(null))
         }
       />
       <DirectRefundDialog

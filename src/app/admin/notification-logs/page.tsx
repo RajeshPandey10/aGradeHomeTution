@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/nepalTime";
 import { useEffect, useState, useCallback } from "react";
 import { Bell, Target, Calendar, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
@@ -140,7 +141,7 @@ export default function NotificationLogsPage() {
             { key: "createdAt", header: "Sent At", render: (n) => (
               <span className="inline-flex items-center gap-1.5 text-slate-500">
                 <Calendar size={14} />
-                {new Date(n.createdAt).toLocaleString()}
+                {formatDateTime(n.createdAt)}
               </span>
             )},
             { key: "sender", header: "Sent By", render: (n) => (

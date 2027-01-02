@@ -9,7 +9,7 @@ import { Check, ChevronDown, LayoutList, Layers, Search, X } from "lucide-react"
  */
 
 export function Toolbar({ children }: { children: React.ReactNode }) {
-  return <div className="mb-4 flex flex-wrap items-center gap-2">{children}</div>;
+  return <div className="mb-3 flex flex-wrap items-center gap-2">{children}</div>;
 }
 
 /** Pushes everything after it to the right end of the toolbar. */
@@ -35,7 +35,7 @@ export function FilterPills<V extends string>({
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1.5">
+    <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
       {options.map((opt) => {
         const active = value === opt.value;
         return (
@@ -45,19 +45,19 @@ export function FilterPills<V extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              active ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            className={`cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+              active ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-200/70"
             }`}
           >
             {opt.label}
             {typeof opt.count === "number" && (
               <span
-                className={`ml-1.5 inline-flex min-w-5 justify-center rounded-full px-1.5 text-xs font-semibold ${
+                className={`ml-1 inline-flex min-w-4 justify-center rounded-full px-1 text-xs font-semibold tabular-nums ${
                   active
-                    ? "bg-white text-blue-700"
+                    ? "text-blue-100"
                     : opt.alert && opt.count > 0
                       ? "bg-orange-500 text-white"
-                      : "bg-white text-slate-600"
+                      : "text-slate-400"
                 }`}
               >
                 {opt.count}

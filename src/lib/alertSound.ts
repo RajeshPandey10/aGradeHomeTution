@@ -3,7 +3,8 @@ export type AlertKind =
   | "teacher-request"
   | "refund-request"
   | "request-fulfilled"
-  | "push-problem";
+  | "push-problem"
+  | "follow-up";
 
 /**
  * One file per alert type. To use your own sound, replace the file in
@@ -19,6 +20,7 @@ export const ALERT_SOUNDS: Record<AlertKind, string> = {
   "refund-request": `/sounds/refund-request.wav?v=${SOUND_VERSION}`,
   "request-fulfilled": `/sounds/request-fulfilled.wav?v=${SOUND_VERSION}`,
   "push-problem": `/sounds/push-problem.wav?v=${SOUND_VERSION}`,
+  "follow-up": `/sounds/follow-up.wav?v=${SOUND_VERSION}`,
 };
 
 // Used only if a sound file fails to load, so an alert is never silent.
@@ -28,6 +30,7 @@ const FALLBACK_FREQUENCY: Record<AlertKind, number> = {
   "refund-request": 520,
   "request-fulfilled": 1046,
   "push-problem": 330,
+  "follow-up": 740,
 };
 
 let context: AudioContext | null = null;

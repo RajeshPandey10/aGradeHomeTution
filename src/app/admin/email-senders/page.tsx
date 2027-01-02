@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDateTime } from "@/lib/nepalTime";
 import { useCallback, useEffect, useState } from "react";
 import { Mail, RefreshCw } from "lucide-react";
 import {
@@ -11,16 +12,7 @@ import { DataTable, PageHeader } from "@/components/admin/DataTable";
 import { ActionButton, EmptyState, Loading } from "@/components/admin/UI";
 import { getErrorMessage } from "@/lib/errors";
 
-const formatDate = (date: string | null) => {
-  if (!date) return "-";
-  return new Date(date).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-};
+const formatDate = (date: string | null) => (date ? formatDateTime(date) : "-");
 
 const statusStyles: Record<EmailSenderStatus["status"], string> = {
   available: "bg-emerald-100 text-emerald-700",

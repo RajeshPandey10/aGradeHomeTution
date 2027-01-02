@@ -1,5 +1,7 @@
 "use client";
 
+import { BsDateTimeInput } from "@/components/admin/BsDateInput";
+import { formatShortDate } from "@/lib/nepalTime";
 import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Plus,
@@ -345,12 +347,7 @@ export default function NoticesPage() {
                   <Clock size={13} className="text-slate-400" />
                   Popup Expires At
                 </label>
-                <input
-                  type="datetime-local"
-                  value={popupExpiresAt}
-                  onChange={(e) => setPopupExpiresAt(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
-                />
+                <BsDateTimeInput className="flex-1" value={popupExpiresAt} onChange={setPopupExpiresAt} clearable />
                 <p className="text-[10px] text-slate-400 mt-1">
                   Leave empty to show indefinitely
                 </p>
@@ -372,12 +369,7 @@ export default function NoticesPage() {
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   Counts down to
                 </label>
-                <input
-                  type="datetime-local"
-                  value={countdownTo}
-                  onChange={(e) => setCountdownTo(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-900 bg-white focus:ring-2 focus:ring-blue-500 outline-none"
-                />
+                <BsDateTimeInput className="flex-1" value={countdownTo} onChange={setCountdownTo} clearable />
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -599,7 +591,7 @@ export default function NoticesPage() {
                     {n.popupExpiresAt && (
                       <span className="text-[10px] text-slate-400 flex items-center gap-0.5">
                         <Clock size={10} />{" "}
-                        {new Date(n.popupExpiresAt).toLocaleDateString()}
+                        {formatShortDate(n.popupExpiresAt)}
                       </span>
                     )}
                   </div>

@@ -4,19 +4,16 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpDown,
-  BadgeCheck,
-  Ban,
   CalendarRange,
-  Eye,
   Filter,
-  HandCoins,
+  Plus,
   ListChecks,
   Sparkles,
   Store,
-  XCircle,
 } from "lucide-react";
 import { DataTable, PageHeader, type Column } from "@/components/admin/DataTable";
 import { CompactSearch, Dropdown, Toolbar, ToolbarSpacer, ViewToggle } from "@/components/admin/Toolbar";
+import { BsDateInput } from "@/components/admin/BsDateInput";
 import { DayBlock, groupByDay } from "@/components/admin/DayBlocks";
 import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 import { EmptyState, Loading, StatusBadge, TeacherAvatar } from "@/components/admin/UI";
@@ -32,17 +29,14 @@ import { StatusGroupModal, type GroupStatus } from "@/components/admin/post-paym
 import { TeacherHistoryModal } from "@/components/admin/post-payments/TeacherHistoryModal";
 import { UnsettledWarning } from "@/components/admin/post-payments/UnsettledWarning";
 import {
-  AgreementIcon,
-  IconAction,
   ReturnDaysBadge,
-  SourceBadge,
   liveDaysLeft,
 } from "@/components/admin/post-payments/bits";
 import { useToast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/lib/errors";
 import { getImageUrl } from "@/lib/image";
-import { formatRs, formatRsCompact } from "@/lib/money";
-import { formatShortDate, formatTime, shiftDay, useToday } from "@/lib/nepalTime";
+import { formatRs } from "@/lib/money";
+import { shiftDay, useToday } from "@/lib/nepalTime";
 import {
   QUERY_SUGGESTIONS,
   matchesPostPaymentFilters,
@@ -95,6 +89,8 @@ const SORTS = [
   { value: "teacher", label: "Teacher A → Z" },
 ] as const;
 type SortKey = (typeof SORTS)[number]["value"];
+
+const DATE_FIELD = "rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700";
 
 const time = (iso: string) => new Date(iso).getTime();
 const teacherName = (pp: PostPayment) => pp.teacherProfile?.name || pp.teacher.name || pp.teacherSnapshot?.name || "";
@@ -163,108 +159,23 @@ function summarize(list: PostPayment[], today: string): Summary {
 
 // ── Stats ──────────────────────────────────────────────────────────────────
 
-function CountTile({
-  label,
-  value,
-  share,
-  icon: Icon,
-  tone,
-  hint,
-  onClick,
-}: {
-  label: string;
-  value: number;
-  share?: number;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  tone: { text: string; bg: string; bar: string };
-  hint?: React.ReactNode;
-  onClick?: () => void;
-}) {
-  const Tag = onClick ? "button" : "div";
-  return (
-    <Tag
-      {...(onClick ? { type: "button" as const, onClick } : {})}
-      className={`group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-4 text-left transition-all ${onClick ? "cursor-pointer hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md" : ""}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
-        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tone.bg}`}>
-          <Icon size={18} className={tone.text} />
-        </span>
-      </div>
-      <p className="mt-1 text-3xl font-bold tabular-nums text-slate-900">{value}</p>
-      {share !== undefined && (
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${Math.round(share * 100)}%` }} />
-        </div>
-      )}
-      <div className="mt-1.5 min-h-4 text-xs text-slate-500">
-        {hint}
-        {onClick && <span className="ml-1 text-blue-600 opacity-0 transition-opacity group-hover:opacity-100">View →</span>}
-      </div>
-    </Tag>
-  );
-}
-
-function RevenuePanel({ s }: { s: Summary }) {
-  const live = s.collectedRevenue + s.pendingRevenue + s.badDebt;
-  const pct = (n: number) => (live ? (n / live) * 100 : 0);
-  const segments = [
-    { label: "Collected", value: s.collectedRevenue, cls: "bg-emerald-500" },
-    { label: "Pending", value: s.pendingRevenue, cls: "bg-amber-400" },
-    { label: "Bad debt", value: s.badDebt, cls: "bg-red-500" },
+/** The period's money and decisions in one line; each part opens its list. */
+function SummaryStrip({ s, onOpen }: { s: Summary; onOpen: (group: GroupStatus) => void }) {
+  const parts: { label: string; value: string; note: string; tone: string; group: GroupStatus }[] = [
+    { label: "Collected", value: formatRs(s.collectedRevenue), note: `${s.converted} converted`, tone: "text-emerald-700", group: "converted" },
+    { label: "Pending", value: formatRs(s.pendingRevenue), note: s.overdue ? `${s.pending} pending, ${s.overdue} overdue` : `${s.pending} pending`, tone: "text-amber-700", group: "pending" },
+    { label: "Bad debt", value: formatRs(s.badDebt), note: `${s.blacklisted} blacklisted`, tone: "text-red-700", group: "blacklisted" },
+    { label: "Deducted", value: formatRs(s.deducted), note: `${s.rejected} rejected`, tone: "text-slate-700", group: "rejected" },
   ];
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-amber-600">Pending revenue</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{formatRs(s.pendingRevenue)}</p>
-          <p className="text-xs text-slate-500">
-            Still to collect from {s.pending} pending
-            {s.overdue > 0 && <span className="font-medium text-red-600"> · {s.overdue} overdue</span>}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-emerald-600">Successful revenue</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{formatRs(s.collectedRevenue)}</p>
-          <p className="text-xs text-slate-500">
-            {formatRs(s.successfulRevenue)} from conversions
-            {s.partialCollected > 0 && ` + ${formatRs(s.partialCollected)} partial payments`}
-          </p>
-        </div>
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-red-600">Bad debt</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{formatRs(s.badDebt)}</p>
-          <p className="text-xs text-slate-500">
-            Unpaid by {s.blacklisted} blacklisted
-            {s.deducted > 0 && <span> · {formatRs(s.deducted)} removed by rejections</span>}
-          </p>
-        </div>
-      </div>
-      <div className="mt-4">
-        <div className="flex h-3 overflow-hidden rounded-full bg-slate-100" role="img" aria-label="Where expected revenue stands">
-          {segments.map((seg) =>
-            seg.value > 0 ? (
-              <div
-                key={seg.label}
-                className={`${seg.cls} h-full transition-[width] duration-500`}
-                style={{ width: `${pct(seg.value)}%` }}
-                title={`${seg.label}: ${formatRs(seg.value)} (${pct(seg.value).toFixed(0)}%)`}
-              />
-            ) : null,
-          )}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-          {segments.map((seg) => (
-            <span key={seg.label} className="inline-flex items-center gap-1.5">
-              <span className={`h-2 w-2 rounded-full ${seg.cls}`} />
-              {seg.label} {pct(seg.value).toFixed(0)}%
-            </span>
-          ))}
-          <span className="ml-auto">Expected from live records: {formatRs(live)}</span>
-        </div>
-      </div>
+    <div className="mb-3 grid grid-cols-2 divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white lg:grid-cols-4 lg:divide-x">
+      {parts.map((p) => (
+        <button key={p.label} type="button" onClick={() => onOpen(p.group)} className="flex cursor-pointer items-baseline gap-2 px-4 py-2.5 text-left hover:bg-slate-50">
+          <span className="text-sm text-slate-600">{p.label}</span>
+          <span className={`text-base font-semibold tabular-nums ${p.tone}`}>{p.value}</span>
+          <span className="ml-auto hidden truncate text-xs text-slate-500 sm:block">{p.note}</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -501,41 +412,31 @@ export default function PostPaymentsPage() {
   }[confirm.action];
 
   // ── Table ────────────────────────────────────────────────────────────────
-  // One line per row; every action lives in the detail view (eye / row click).
+  // The essentials only; everything else, and every action, is in the detail view (row click).
   const columns: Column<PostPayment>[] = useMemo(
     () => [
       {
         key: "teacher",
         header: "Teacher",
         render: (pp) => (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setTeacherUserId(pp.teacher._id);
-            }}
-            className="flex max-w-52 cursor-pointer items-center gap-2 text-left"
-            title={`${teacherName(pp)}${pp.teacher.phoneNumber || pp.teacherProfile?.phone ? ` · ${pp.teacher.phoneNumber || pp.teacherProfile?.phone}` : ""} — view their post-payment history`}
-          >
-            <TeacherAvatar name={teacherName(pp)} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={26} />
-            <span className="truncate font-medium text-slate-900 hover:text-blue-600">{teacherName(pp)}</span>
-          </button>
+          <span className="flex max-w-60 items-center gap-2.5" title={teacherName(pp)}>
+            <TeacherAvatar name={teacherName(pp)} src={getImageUrl(pp.teacherProfile?.profilePicture)} size={28} />
+            <span className="truncate font-medium text-slate-900">{teacherName(pp)}</span>
+          </span>
         ),
       },
       {
-        key: "tuition",
-        header: "Tuition",
+        key: "address",
+        header: "Address",
         render: (pp) => {
-          const t = pp.tuitionRequest || pp.tuitionSnapshot;
+          const place = (pp.tuitionRequest || pp.tuitionSnapshot)?.location;
           return (
-            <span className="block max-w-52 truncate text-slate-800" title={[t?.name, t?.location].filter(Boolean).join(" — ")}>
-              {t?.name || "—"}
-              <span className="text-slate-400"> · {t?.location?.split(",")[0] || "—"}</span>
+            <span className="block max-w-64 truncate text-slate-700" title={place || undefined}>
+              {place?.split(",").slice(0, 2).join(",") || "—"}
             </span>
           );
         },
       },
-      { key: "source", header: "Source", render: (pp) => <SourceBadge source={pp.source} /> },
       {
         key: "commission",
         header: "Commission",
@@ -546,33 +447,7 @@ export default function PostPaymentsPage() {
           </span>
         ),
       },
-      {
-        key: "date",
-        header: grouped ? "Time" : "Date",
-        render: (pp) => (
-          <span className="text-xs text-slate-500">
-            {!grouped && `${formatShortDate(pp.recordedAt)}, `}
-            {formatTime(pp.recordedAt)}
-          </span>
-        ),
-      },
       { key: "return", header: "Return", render: (pp) => <ReturnDaysBadge pp={pp} today={today} compact /> },
-      {
-        key: "partial",
-        header: "Partial",
-        render: (pp) =>
-          pp.partialPaidAmount ? <span className="font-medium text-emerald-700">{formatRs(pp.partialPaidAmount)}</span> : <span className="text-slate-300">—</span>,
-      },
-      {
-        key: "agreement",
-        header: "Agreement",
-        render: (pp) =>
-          pp.agreement ? (
-            <IconAction icon={() => <AgreementIcon agreement={pp.agreement} size={14} />} label="View agreement" tone="slate" onClick={() => setAgreementOf(pp)} />
-          ) : (
-            <span className="text-xs text-slate-300">None</span>
-          ),
-      },
       {
         key: "status",
         header: "Status",
@@ -582,124 +457,55 @@ export default function PostPaymentsPage() {
           </span>
         ),
       },
-      {
-        key: "actions",
-        header: "",
-        className: "text-right",
-        render: (pp) => <IconAction icon={Eye} label="View & actions" tone="blue" onClick={() => setDetail(pp)} disabled={busy === pp._id} />,
-      },
     ],
-    [busy, grouped, today],
+    [today],
   );
 
-  const dayStats = (items: PostPayment[]) => {
-    const s = summarize(items, today);
-    return [
-      { label: "Collected", value: formatRsCompact(s.collectedRevenue), tone: "emerald" as const },
-      ...(s.pendingRevenue ? [{ label: "Pending", value: formatRsCompact(s.pendingRevenue), tone: "amber" as const }] : []),
-      ...(s.badDebt ? [{ label: "Bad debt", value: formatRsCompact(s.badDebt), tone: "red" as const }] : []),
-      ...(s.drafts ? [{ label: "On hold", value: String(s.drafts), tone: "slate" as const }] : []),
-    ];
-  };
-
   const filtersActive = statusTab !== "all" || !!source || !!search.trim();
-  const rangeLabel = range === "all" ? "All time" : RANGES.find((r) => r.value === range)?.label;
 
   return (
     <div>
       <PageHeader
         title="Post Payments"
         subtitle="Tuitions given now and paid later — tracked until the commission arrives"
+        center={<ViewToggle grouped={grouped} onChange={setGrouped} />}
         action={
           <Link
             href="/admin/parent-requests"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700"
+            title="New post-pay: choose a vacant request"
+            aria-label="New post-pay: choose a vacant request"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-white hover:bg-blue-700"
           >
-            <HandCoins size={16} /> New post-pay
+            <Plus size={19} />
           </Link>
         }
       />
 
-      {/* Range */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
-          {RANGES.map((r) => (
-            <button
-              key={r.value}
-              type="button"
-              onClick={() => {
-                setRange(r.value);
-                if (r.value === "custom" && !customFrom) {
-                  setCustomFrom(shiftDay(today, 29));
-                  setCustomTo(today);
-                }
-              }}
-              className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${range === r.value ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}
-            >
-              {r.value === "custom" && <CalendarRange size={12} className="-mt-0.5 mr-1 inline" />}
-              {r.label}
-            </button>
-          ))}
-        </div>
-        {range === "custom" && (
-          <div className="flex items-center gap-1.5 text-xs text-slate-500">
-            <input type="date" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700" aria-label="From" />
-            to
-            <input type="date" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-700" aria-label="To" />
-          </div>
-        )}
-        <span className="text-xs text-slate-400">{rangeLabel === "Custom" ? `${from || "…"} → ${to || "…"}` : rangeLabel}</span>
-      </div>
-
-      {/* Stats */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <CountTile
-          label="Post payments"
-          value={summary.total}
-          icon={HandCoins}
-          tone={{ text: "text-violet-600", bg: "bg-violet-100", bar: "bg-violet-500" }}
-          hint={
-            <>
-              {summary.overdue > 0 && <span className="font-medium text-red-600">{summary.overdue} overdue · </span>}
-              {summary.pending} pending{summary.drafts ? ` · ${summary.drafts} on hold` : ""}
-            </>
-          }
-          onClick={() => setGroup("pending")}
-        />
-        <CountTile
-          label="Successful conversions"
-          value={summary.converted}
-          share={summary.total ? summary.converted / summary.total : 0}
-          icon={BadgeCheck}
-          tone={{ text: "text-emerald-600", bg: "bg-emerald-100", bar: "bg-emerald-500" }}
-          hint={summary.total ? `${Math.round((summary.converted / summary.total) * 100)}% conversion rate` : "No records yet"}
-          onClick={() => setGroup("converted")}
-        />
-        <CountTile
-          label="Rejected"
-          value={summary.rejected}
-          share={summary.total ? summary.rejected / summary.total : 0}
-          icon={XCircle}
-          tone={{ text: "text-slate-600", bg: "bg-slate-100", bar: "bg-slate-400" }}
-          hint={summary.deducted ? `${formatRs(summary.deducted)} deducted` : "Nothing deducted"}
-          onClick={() => setGroup("rejected")}
-        />
-        <CountTile
-          label="Blacklisted"
-          value={summary.blacklisted}
-          share={summary.total ? summary.blacklisted / summary.total : 0}
-          icon={Ban}
-          tone={{ text: "text-white", bg: "bg-zinc-900", bar: "bg-zinc-800" }}
-          hint={summary.badDebt ? `${formatRs(summary.badDebt)} bad debt` : "No bad debt"}
-          onClick={() => setGroup("blacklisted")}
-        />
-      </div>
-      <div className="mb-6">
-        <RevenuePanel s={summary} />
-      </div>
+      <SummaryStrip s={summary} onOpen={setGroup} />
 
       {/* Filters: one row of dropdowns, search at the right */}
       <Toolbar>
+        <Dropdown
+          label={RANGES.find((r) => r.value === range)?.label || "All time"}
+          icon={CalendarRange}
+          options={RANGES}
+          value={range}
+          onChange={(value) => {
+            setRange(value);
+            if (value === "custom" && !customFrom) {
+              setCustomFrom(shiftDay(today, 29));
+              setCustomTo(today);
+            }
+          }}
+          active={range !== "all"}
+        />
+        {range === "custom" && (
+          <span className="flex items-center gap-1.5 text-sm text-slate-500">
+            <span><BsDateInput aria-label="From" value={customFrom} max={customTo || undefined} onChange={setCustomFrom} className={DATE_FIELD} /></span>
+            to
+            <span><BsDateInput aria-label="To" value={customTo} min={customFrom || undefined} onChange={setCustomTo} className={DATE_FIELD} /></span>
+          </span>
+        )}
         <Dropdown
           label={`Status: ${STATUS_TABS.find((t) => t.value === statusTab)?.label} (${tabCounts[statusTab]})`}
           icon={ListChecks}
@@ -755,8 +561,7 @@ export default function PostPaymentsPage() {
           </button>
         )}
         <ToolbarSpacer />
-        <ViewToggle grouped={grouped} onChange={setGrouped} />
-        <CompactSearch value={search} onChange={setSearch} placeholder="Search teacher, phone, place…" />
+        <CompactSearch className="sm:w-80" value={search} onChange={setSearch} placeholder="Search teacher, phone, place…" />
       </Toolbar>
 
       {/* Records */}
@@ -777,16 +582,13 @@ export default function PostPaymentsPage() {
               key={block.key || "undated"}
               day={block.key}
               today={today}
-              count={block.items.length}
-              countLabel={["post payment", "post payments"]}
-              stats={dayStats(block.items)}
             >
-              <DataTable compact columns={columns} data={block.items} onRowClick={setDetail} minWidth={960} />
+              <DataTable compact columns={columns} data={block.items} onRowClick={setDetail} minWidth={680} />
             </DayBlock>
           ))}
         </div>
       ) : (
-        <DataTable compact columns={columns} data={shown} onRowClick={setDetail} minWidth={1040} />
+        <DataTable compact columns={columns} data={shown} onRowClick={setDetail} minWidth={680} maxHeight="fill" />
       )}
 
       {/* Modals — later ones stack on top of earlier ones */}

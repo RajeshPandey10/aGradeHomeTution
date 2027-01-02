@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import api from "@/lib/axios";
 import type { PostPaymentSource, PostPaymentStatus } from "@/lib/enums";
 import { handleRequest } from "./api";
+import type { ExternalTeacher } from "./parentService";
 
 /**
  * Post payments: a tuition an admin assigns to a teacher who pays the
@@ -63,7 +64,9 @@ export interface PostPayment {
   createdAt: string;
   updatedAt: string;
   warningAcknowledged?: boolean;
-  teacher: { _id: string; name?: string; email?: string; phoneNumber?: string | null };
+  /** `_id` is null for a teacher not registered in the app (externalTeacher). */
+  teacher: { _id: string | null; name?: string; email?: string; phoneNumber?: string | null };
+  externalTeacher?: ExternalTeacher | null;
   teacherProfile?: PostPaymentTeacherProfile | null;
   tuitionRequest?: PostPaymentRequestRef | null;
   tuitionSnapshot?: { name?: string; location?: string; salary?: string; duration?: string; tuitionType?: string; parentName?: string };
@@ -130,6 +133,14 @@ export interface UnsettledInfo {
 
 export interface PostPaymentFields {
   teacherId?: string;
+  /** The teacher has no account: the teacher… fields below describe them. */
+  externalTeacher?: boolean;
+  teacherName?: string;
+  teacherPhone?: string;
+  teacherAddress?: string;
+  teacherCv?: File | null;
+  /** Up to 2; replaces the documents on record. */
+  teacherIdentification?: File[];
   source?: PostPaymentSource | "";
   commissionPercent?: number | string;
   returnDays?: number | string;
@@ -152,7 +163,8 @@ const toForm = (fields: Record<string, unknown>) => {
   const form = new FormData();
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined || value === null || value === "") continue;
-    if (value instanceof File) form.append(key, value, value.name);
+    if (Array.isArray(value)) value.forEach((file: File) => form.append(key, file, file.name));
+    else if (value instanceof File) form.append(key, value, value.name);
     else form.append(key, String(value));
   }
   return form;

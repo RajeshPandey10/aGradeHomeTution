@@ -39,6 +39,8 @@ type EditForm = TuitionFieldValues & {
   requirements: string;
   /** Admin-only note (never shown in the apps). */
   adminNote: string;
+  /** The teacher's commission in percent; empty = the standard one. */
+  commission: string;
 };
 
 const formFromRequest = (r: ParentProfile): EditForm => ({
@@ -53,6 +55,7 @@ const formFromRequest = (r: ParentProfile): EditForm => ({
   timeSlots: r.timeSlots?.map((s) => `${s.start}-${s.end}`).join(", ") || "",
   requirements: r.requirements || "",
   adminNote: r.adminNote || "",
+  commission: r.commissionPercent != null ? String(r.commissionPercent) : "",
 });
 
 const parseTimeSlots = (value: string) =>
@@ -123,13 +126,15 @@ export default function EditParentRequestModal({
   const handleSave = async () => {
     if (!request || !form) return;
     const found = validateTuition(form, form.students);
-    // A request entered in the panel keeps its note (it can be changed, not emptied)
-    if (request.adminNote?.trim() && !form.adminNote.trim()) {
-      found.adminNote = "Keep a note for the team (only admins see it)";
+    const commission = form.commission.trim();
+    if (commission && !(Number(commission) >= 0 && Number(commission) <= 100)) {
+      found.commission = "Enter a percentage from 0 to 100";
     }
     setErrors(found);
     if (Object.keys(found).length > 0) {
       toast.error("Fill in the highlighted fields");
+      // The form is long: bring the first one into view.
+      setTimeout(() => document.querySelector("[data-field-error]")?.scrollIntoView({ block: "center", behavior: "smooth" }));
       return;
     }
 
@@ -148,6 +153,9 @@ export default function EditParentRequestModal({
         timeSlots: parseTimeSlots(form.timeSlots),
         requirements: form.requirements.trim(),
         adminNote: form.adminNote.trim(),
+        ...(commission !== (request.commissionPercent != null ? String(request.commissionPercent) : "")
+          ? { commissionPercent: commission ? Number(commission) : null }
+          : {}),
       });
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to update parent request"));
@@ -246,7 +254,27 @@ export default function EditParentRequestModal({
           <TuitionFieldsSection value={form} errors={errors} onChange={updateTuition} />
           <StudentsSection students={form.students} errors={errors} onChange={updateStudent} />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+            <Field
+              label="Teacher commission (%)"
+              error={errors.commission}
+              hint={`Empty = standard${request?.standardFeePercent != null ? ` (${request.standardFeePercent}%)` : ""}`}
+            >
+              <input
+                className={inputClass(!!errors.commission)}
+                type="number"
+                min={0}
+                max={100}
+                step="any"
+                inputMode="decimal"
+                placeholder={request?.standardFeePercent != null ? String(request.standardFeePercent) : ""}
+                value={form.commission}
+                onChange={(e) => {
+                  update("commission", e.target.value);
+                  clearErrors(["commission"]);
+                }}
+              />
+            </Field>
             <Field label="Salary">
               <input
                 className={inputClass()}
@@ -276,20 +304,16 @@ export default function EditParentRequestModal({
             />
           </Field>
           <Field
-            label="Admin note"
-            error={errors.adminNote}
+            label="Admin note (optional)"
             hint="Only admins see this. It is not shown to the parent or teachers, or anywhere in the app."
           >
             <textarea
-              className={`${inputClass(!!errors.adminNote)} ${errors.adminNote ? "" : "bg-amber-50/60"}`}
+              className={`${inputClass()} bg-amber-50/60`}
               rows={3}
               maxLength={2000}
               placeholder="Notes for the team"
               value={form.adminNote}
-              onChange={(e) => {
-                update("adminNote", e.target.value);
-                clearErrors(["adminNote"]);
-              }}
+              onChange={(e) => update("adminNote", e.target.value)}
             />
           </Field>
 

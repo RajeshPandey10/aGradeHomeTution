@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatBsDate, formatBsHeading } from "./bsDate";
 
 /**
  * Calendar days in Nepal time (UTC+05:45, no daylight saving), matching the
@@ -46,19 +47,6 @@ export function formatDayCount(days: number): string {
   return rest ? `${m} ${rest} ${rest === 1 ? "day" : "days"}` : m;
 }
 
-const dayFormat = new Intl.DateTimeFormat("en-GB", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const shortDayFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   hour: "numeric",
   minute: "2-digit",
@@ -66,18 +54,22 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kathmandu",
 });
 
-/** "Monday, 24 November 2026" for a YYYY-MM-DD key. */
-export const formatDayHeading = (key: string) => dayFormat.format(new Date(`${key}T00:00:00Z`));
+/** "Saturday, 24 Poush, 2083" (Nepali date) for a YYYY-MM-DD key. */
+export const formatDayHeading = formatBsHeading;
 
-/** "24 Nov 2026" for a timestamp (Nepal date). */
+/** "24 Poush 2083" for a timestamp: the Nepali date of its Nepal day. */
 export const formatShortDate = (value: DateLike) => {
   const key = dayKey(value);
-  return key ? shortDayFormat.format(new Date(`${key}T00:00:00Z`)) : "—";
+  return key ? formatBsDate(key) : "—";
 };
 
 /** "3:45 pm" in Nepal time. */
 export const formatTime = (value: DateLike) =>
   Number.isFinite(time(value)) ? timeFormat.format(new Date(time(value))) : "";
+
+/** "24 Poush 2083, 3:45 pm" */
+export const formatDateTime = (value: DateLike) =>
+  dayKey(value) ? `${formatShortDate(value)}, ${formatTime(value)}` : "—";
 
 /** "Today", "Yesterday" or the full day heading. */
 export function relativeDayLabel(key: string, today = todayKey()): string {
